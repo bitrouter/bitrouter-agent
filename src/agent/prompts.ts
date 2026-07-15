@@ -65,9 +65,12 @@ export function buildEstimatePrompt(
 ${context(detection, scan)}
 
 Steps:
-1. For each frontier model in use, call registry_price_lookup to see its price and the cheapest open alternative.
-2. Estimate each model's routine share (0..1) from your call-site classification.
-3. Call emit_estimate with models: [{ id, routineShare }]. The host computes the rate-card math.`;
+1. For EVERY model in use (routine and complex), call registry_price_lookup to see its price and the cheapest open alternative.
+2. Estimate each model's routine share — the fraction of ITS OWN calls that are routine (0..1). Guidance:
+   - A model doing routine work (summarize/format/extract, or a mini/flash/haiku/small variant): 0.7–0.9.
+   - A frontier model used for complex work: still 0.2–0.4, NOT 0 — agentic loops send it plenty of routine boilerplate (file reads, retries, scaffolding, tool-result formatting) that a cheaper model handles fine.
+   - Use 0 only if you are certain none of that model's calls are routine.
+3. Call emit_estimate with models: [{ id, routineShare }] for EVERY model found — include the routine ones too, not just the frontier ones. Use the registry id when one matched (e.g. \`anthropic/claude-opus-4.6\`). The host computes the rate-card math.`;
 }
 
 export function buildYamlPrompt(
