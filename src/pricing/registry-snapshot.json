@@ -1,5 +1,141 @@
 {
   "generatedFrom": "bitrouter/registry",
+  "providers": {
+    "akashml": {
+      "apiBase": "https://api.akashml.com/v1"
+    },
+    "alibaba_cn": {
+      "apiBase": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    },
+    "alibaba_coding_plan_sg": {
+      "apiBase": "https://coding-intl.dashscope.aliyuncs.com/v1"
+    },
+    "alibaba_sg": {
+      "apiBase": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+    },
+    "alibaba_us": {
+      "apiBase": "https://dashscope-us.aliyuncs.com/compatible-mode/v1"
+    },
+    "ambient": {
+      "apiBase": "https://api.ambient.xyz/v1",
+      "env": "AMBIENT_API_KEY"
+    },
+    "anthropic": {
+      "apiBase": "https://api.anthropic.com/v1",
+      "env": "ANTHROPIC_API_KEY"
+    },
+    "bitrouter": {
+      "apiBase": "https://api.bitrouter.ai/v1",
+      "env": "BITROUTER_API_KEY"
+    },
+    "cerebras": {
+      "apiBase": "https://api.cerebras.ai/v1"
+    },
+    "chutes": {
+      "apiBase": "https://llm.chutes.ai/v1"
+    },
+    "claude-code": {
+      "apiBase": "https://api.anthropic.com/v1"
+    },
+    "deepseek": {
+      "apiBase": "https://api.deepseek.com"
+    },
+    "github-copilot": {
+      "apiBase": "https://api.githubcopilot.com"
+    },
+    "google-ai": {
+      "apiBase": "https://generativelanguage.googleapis.com/v1beta"
+    },
+    "google": {
+      "apiBase": "https://generativelanguage.googleapis.com/v1beta",
+      "env": "GEMINI_API_KEY"
+    },
+    "ionet": {
+      "apiBase": "https://api.intelligence.io.solutions/api/v1"
+    },
+    "minimax": {
+      "apiBase": "https://api.minimax.io/anthropic/v1"
+    },
+    "minimax_cn": {
+      "apiBase": "https://api.minimaxi.com/anthropic/v1"
+    },
+    "moonshotai": {
+      "apiBase": "https://api.moonshot.ai/v1"
+    },
+    "moonshotai_coding_plan": {
+      "apiBase": "https://api.kimi.com/coding/v1"
+    },
+    "openai-codex": {
+      "apiBase": "https://chatgpt.com/backend-api/codex"
+    },
+    "openai": {
+      "apiBase": "https://api.openai.com/v1",
+      "env": "OPENAI_API_KEY"
+    },
+    "opencode-go": {
+      "apiBase": "https://opencode.ai/zen/go/v1",
+      "env": "OPENCODE_ZEN_API_KEY"
+    },
+    "opencode-zen": {
+      "apiBase": "https://opencode.ai/zen/v1",
+      "env": "OPENCODE_ZEN_API_KEY"
+    },
+    "openrouter": {
+      "apiBase": "https://openrouter.ai/api/v1",
+      "env": "OPENROUTER_API_KEY"
+    },
+    "redpill": {
+      "apiBase": "https://api.redpill.ai/v1"
+    },
+    "stepfun": {
+      "apiBase": "https://api.stepfun.ai/v1"
+    },
+    "stepfun_cn": {
+      "apiBase": "https://api.stepfun.com/v1"
+    },
+    "stepfun_step_plan": {
+      "apiBase": "https://api.stepfun.ai/step_plan/v1"
+    },
+    "stepfun_step_plan_cn": {
+      "apiBase": "https://api.stepfun.com/step_plan/v1"
+    },
+    "supergrok": {
+      "apiBase": "https://api.x.ai/v1"
+    },
+    "tencent": {
+      "apiBase": "https://tokenhub-intl.tencentmaas.com/v1"
+    },
+    "tencent_cn": {
+      "apiBase": "https://tokenhub.tencentmaas.com/v1"
+    },
+    "tinfoil": {
+      "apiBase": "https://inference.tinfoil.sh/v1"
+    },
+    "worldrouter": {
+      "apiBase": "https://inference-api.worldrouter.ai/v1"
+    },
+    "xai": {
+      "apiBase": "https://api.x.ai/v1"
+    },
+    "xiaomi": {
+      "apiBase": "https://api.xiaomimimo.com/v1"
+    },
+    "xiaomi_token_plan_ams": {
+      "apiBase": "https://token-plan-ams.xiaomimimo.com/v1"
+    },
+    "xiaomi_token_plan_cn": {
+      "apiBase": "https://token-plan-cn.xiaomimimo.com/v1"
+    },
+    "xiaomi_token_plan_sgp": {
+      "apiBase": "https://token-plan-sgp.xiaomimimo.com/v1"
+    },
+    "zai": {
+      "apiBase": "https://api.z.ai/api/paas/v4"
+    },
+    "zai_coding_plan": {
+      "apiBase": "https://api.z.ai/api/coding/paas/v4"
+    }
+  },
   "models": {
     "deepseek/deepseek-v4-flash": {
       "input": 0.09,

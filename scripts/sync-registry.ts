@@ -29,16 +29,24 @@ interface PriceEntry {
   output: number;
   provider: string;
 }
+interface ProviderMeta {
+  apiBase?: string;
+  env?: string;
+}
 
-async function collectPrices(
-  providersDir: string,
-): Promise<Record<string, PriceEntry>> {
+async function collectProviders(providersDir: string): Promise<{
+  prices: Record<string, PriceEntry>;
+  providers: Record<string, ProviderMeta>;
+}> {
   const prices: Record<string, PriceEntry> = {};
+  const providers: Record<string, ProviderMeta> = {};
   const files = (await readdir(providersDir)).filter((f) => f.endsWith('.yaml'));
   for (const f of files) {
     const doc = parse(await readFile(path.join(providersDir, f), 'utf8')) as {
       name?: string;
       status?: string;
+      api_base?: string;
+      auth?: { env?: string };
       models?: Array<{
         id?: string;
         pricing?: {
@@ -49,6 +57,9 @@ async function collectPrices(
     };
     if (doc?.status && doc.status !== 'active') continue;
     const provider = doc?.name ?? path.basename(f, '.yaml');
+    if (doc?.api_base || doc?.auth?.env) {
+      providers[provider] = { apiBase: doc.api_base, env: doc.auth?.env };
+    }
     for (const m of doc?.models ?? []) {
       const input = m?.pricing?.input_tokens?.no_cache;
       const output = m?.pricing?.output_tokens?.text;
@@ -61,7 +72,7 @@ async function collectPrices(
       }
     }
   }
-  return prices;
+  return { prices, providers };
 }
 
 async function collectMeta(
@@ -82,7 +93,9 @@ async function collectMeta(
 }
 
 async function main(): Promise<void> {
-  const prices = await collectPrices(path.join(registryDir, 'providers'));
+  const { prices, providers } = await collectProviders(
+    path.join(registryDir, 'providers'),
+  );
   const meta = await collectMeta(path.join(registryDir, 'models'));
 
   const models: Record<
@@ -103,8 +116,11 @@ async function main(): Promise<void> {
   await mkdir(path.dirname(outFile), { recursive: true });
   await writeFile(
     outFile,
-    JSON.stringify({ generatedFrom: 'bitrouter/registry', models }, null, 2) +
-      '\n',
+    JSON.stringify(
+      { generatedFrom: 'bitrouter/registry', providers, models },
+      null,
+      2,
+    ) + '\n',
     'utf8',
   );
    

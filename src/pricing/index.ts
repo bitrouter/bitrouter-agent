@@ -7,12 +7,24 @@ export interface ModelEntry {
   family?: string;
   openWeights: boolean;
 }
+export interface ProviderMeta {
+  apiBase?: string;
+  env?: string;
+}
 export interface RegistrySnapshot {
   generatedFrom?: string;
+  providers?: Record<string, ProviderMeta>;
   models: Record<string, ModelEntry>;
 }
 
 export const snapshot: RegistrySnapshot = snapshotData as RegistrySnapshot;
+
+export function providerMeta(
+  name: string,
+  snap: RegistrySnapshot = snapshot,
+): ProviderMeta | undefined {
+  return snap.providers?.[name];
+}
 
 /** Blended $/Mtok weights (input-heavy, matching typical agent traffic). */
 export const IN_W = 0.75;

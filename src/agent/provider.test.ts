@@ -22,6 +22,7 @@ const cfg: RunConfig = {
   outDir: '/tmp',
   target: 'local',
   yes: true,
+  offline: false,
   debug: false,
 };
 

@@ -13,6 +13,8 @@ export interface RunConfig {
   model?: string;
   /** Non-interactive: accept the consent disclosure, skip prompts. */
   yes: boolean;
+  /** Force the offline static analyzer (no LLM, no code egress). */
+  offline: boolean;
   /** Verbose logging. */
   debug: boolean;
 }
@@ -27,6 +29,7 @@ export function resolveConfig(argv: Arguments): RunConfig {
     target: (argv.target as 'local' | 'cloud') ?? 'local',
     model: argv.model ? String(argv.model) : undefined,
     yes: Boolean(argv.yes),
+    offline: Boolean(argv.offline),
     debug: Boolean(argv.debug),
   };
 }

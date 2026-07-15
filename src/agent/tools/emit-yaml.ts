@@ -1,8 +1,6 @@
 import { defineTool } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import { writeFile, mkdir } from 'node:fs/promises';
-import path from 'node:path';
-import { validateBitrouterYaml } from '../../yaml/validate';
+import { writeYamlArtifact } from '../../artifacts';
 
 /**
  * The agent supplies only the YAML content; the target path is fixed to
@@ -24,27 +22,24 @@ export function createEmitYamlTool(
       }),
     }),
     async execute(_toolCallId, params) {
-      const result = await validateBitrouterYaml(params.yaml);
-      if (!result.ok) {
+      const res = await writeYamlArtifact(outDir, params.yaml);
+      if (!res.ok) {
         return {
           content: [
             {
               type: 'text' as const,
-              text: `Validation failed (${result.validator}):\n${result.errors.join('\n')}\n\nFix the YAML and call emit_bitrouter_yaml again.`,
+              text: `Validation failed (${res.validator}):\n${res.errors.join('\n')}\n\nFix the YAML and call emit_bitrouter_yaml again.`,
             },
           ],
           details: {},
         };
       }
-      const file = path.join(outDir, 'bitrouter.yaml');
-      await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, params.yaml, 'utf8');
-      onEmit(file);
+      onEmit(res.file);
       return {
         content: [
           {
             type: 'text' as const,
-            text: `Wrote ${file} (validated via ${result.validator}).`,
+            text: `Wrote ${res.file} (validated via ${res.validator}).`,
           },
         ],
         details: {},

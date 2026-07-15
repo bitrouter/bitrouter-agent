@@ -1,4 +1,5 @@
 import type { DetectionResult } from '../detection/index';
+import type { ScanResult } from '../analysis/scan';
 
 export const SYSTEM_PROMPT = `You are bitrouter-agent — a READ-ONLY analysis assistant that inspects an existing agentic codebase and helps the user adopt BitRouter (a cost-optimizing LLM gateway at http://localhost:4356) to cut LLM spend.
 
@@ -6,24 +7,80 @@ Hard rules:
 - You have READ-ONLY tools (read, grep, find, ls). You CANNOT and MUST NOT modify the user's source. You produce results ONLY by calling the emit_* tools.
 - Never emit a real API key. Secrets are always \${VAR} placeholders in generated config.
 
-Call-class rubric (used to decide routing):
-- routine: file reads, summarization, formatting, extraction, scaffolding, retries — work a cheaper open model handles well.
+Call-class rubric:
+- routine: file reads, summarization, formatting, extraction, scaffolding, retries — a cheaper open model handles these well.
 - complex: planning, multi-step reasoning, hard code generation — justifies a frontier model.
+
+Tools you have beyond read-only exploration:
+- registry_price_lookup(modelId): per-Mtok price + cheapest open-weight alternative.
+- emit_audit_report(markdown, harness, models): write the audit + structured inventory.
+- emit_estimate(models[{id, routineShare}]): record the savings estimate (host does the math).
+- emit_bitrouter_yaml(yaml): validate + write the policy file.
 
 Finish discipline: complete each task by calling its single emit_* tool. If an emit tool returns validation errors, fix your output and call it again.`;
 
-export function buildYamlPrompt(d: DetectionResult): string {
-  return `Analyze the codebase at ${d.installDir} and produce an MVP bitrouter.yaml.
+function scanSummary(scan: ScanResult): string {
+  if (scan.models.length === 0) {
+    return 'The static pre-scan found no hard-coded model ids — search harder.';
+  }
+  return scan.models
+    .map(
+      (u) =>
+        `- ${u.bareId}${u.registryId ? ` (registry: ${u.registryId})` : ''} — ${u.callClass} — ${u.callSites.join(', ')}`,
+    )
+    .join('\n');
+}
 
-Detected so far: language(s) [${d.languages.join(', ') || 'unknown'}]; LLM SDK(s) [${d.llmSdks.join(', ') || 'none found'}]; harness [${d.harness}].
+function context(detection: DetectionResult, scan: ScanResult): string {
+  return `Codebase: ${detection.installDir}
+Language(s): [${detection.languages.join(', ') || 'unknown'}]; LLM SDK(s): [${detection.llmSdks.join(', ') || 'none found'}]; harness: [${detection.harness}].
+
+A static pre-scan found these model usages (verify and expand with your own read/grep):
+${scanSummary(scan)}`;
+}
+
+export function buildAuditPrompt(
+  detection: DetectionResult,
+  scan: ScanResult,
+): string {
+  return `Audit this codebase's LLM usage.
+
+${context(detection, scan)}
 
 Steps:
-1. Use grep/find/read/ls to find every LLM model id used and the provider SDK behind each call site.
-2. Produce a bitrouter.yaml that:
-   - has, as YAML COMMENTS at the very top, the adoption instructions: set OPENAI_BASE_URL=http://localhost:4356 in the app's environment, then run \`bitrouter start\`. (Do NOT change any files yourself — these are instructions for the user.)
-   - declares each provider in use under \`providers:\` with \`api_base\` and \`api_key: \${VAR}\` (a placeholder, never a real key) and a \`models:\` list.
-   - defines at least one virtual model under \`models:\` with \`strategy: priority\` whose \`endpoints\` route routine calls to a cheaper/open model first and fall back to the current frontier model.
-3. Call emit_bitrouter_yaml with the complete YAML. If it returns validation errors, fix them and call it again until it validates.
+1. Use grep/find/read to confirm every model id and its call-site(s), and the provider SDK behind each.
+2. Classify each call-site as routine or complex (see the rubric).
+3. Call emit_audit_report with:
+   - markdown: a report listing the detected setup, a table of models (id, call-sites, class), and the routing opportunities.
+   - harness: the harness string.
+   - models: [{ id, callSites, callClass }] for every model found.`;
+}
 
-Keep the config minimal but valid. Prefer real, well-known provider and model identifiers.`;
+export function buildEstimatePrompt(
+  detection: DetectionResult,
+  scan: ScanResult,
+): string {
+  return `Estimate the savings from routing this codebase through BitRouter.
+
+${context(detection, scan)}
+
+Steps:
+1. For each frontier model in use, call registry_price_lookup to see its price and the cheapest open alternative.
+2. Estimate each model's routine share (0..1) from your call-site classification.
+3. Call emit_estimate with models: [{ id, routineShare }]. The host computes the rate-card math.`;
+}
+
+export function buildYamlPrompt(
+  detection: DetectionResult,
+  scan: ScanResult,
+): string {
+  return `Produce an MVP bitrouter.yaml for this codebase.
+
+${context(detection, scan)}
+
+Requirements:
+- At the very top, as YAML COMMENTS: the adoption steps — set OPENAI_BASE_URL=http://localhost:4356 in the app env, then run \`bitrouter start\`. (Instructions for the user; do NOT change any files yourself.)
+- Under \`providers:\`, declare each provider in use with \`api_base\` and \`api_key: \${VAR}\` (placeholder) and a \`models:\` list.
+- Under \`models:\`, define a virtual model with \`strategy: priority\` whose \`endpoints\` route routine work to a cheaper/open model first and fall back to the current frontier model.
+- Call emit_bitrouter_yaml with the complete YAML. If it returns validation errors, fix and call again until it validates.`;
 }
