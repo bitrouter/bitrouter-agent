@@ -24,6 +24,11 @@ export const GLOBAL_OPTIONS = {
     type: 'boolean' as const,
     default: false,
   },
+  offline: {
+    describe: 'Force the offline static analyzer (no LLM, no code egress)',
+    type: 'boolean' as const,
+    default: false,
+  },
   debug: {
     describe: 'Verbose logging',
     type: 'boolean' as const,

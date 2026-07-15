@@ -1,12 +1,9 @@
 import type { Command } from './command';
+import { runCommand } from './run-command';
 
-/** Audit + estimate only (no yaml). M0 scaffold. */
+/** Audit + estimate only (writes bitrouter-audit.md + .bitrouter/analysis.json). */
 export const auditCommand: Command = {
   name: 'audit',
   description: 'Audit the codebase and estimate savings (no policy file)',
-  handler: () => {
-    process.stdout.write(
-      'bitrouter-agent audit: not yet implemented (scaffold).\n',
-    );
-  },
+  handler: (argv) => runCommand(argv, { yaml: false, audit: true }),
 };

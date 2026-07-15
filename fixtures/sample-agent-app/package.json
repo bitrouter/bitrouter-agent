@@ -1,0 +1,10 @@
+{
+  "name": "sample-agent-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.0",
+    "openai": "^4.60.0"
+  }
+}

@@ -27,6 +27,7 @@
     "@earendil-works/pi-coding-agent": "^0.80.0",
     "fast-glob": "^3.3.3",
     "semver": "^7.6.0",
+    "typebox": "1.1.38",
     "yaml": "^2.5.0",
     "yargs": "^17.7.2"
   },

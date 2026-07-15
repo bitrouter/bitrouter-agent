@@ -18,12 +18,17 @@ artifacts above.
 
 ```bash
 npx @bitrouter/agent            # analyze + generate all three artifacts
-npx @bitrouter/agent audit      # audit + estimate only
-npx @bitrouter/agent estimate   # estimate only
+npx @bitrouter/agent audit      # audit + estimate only (no policy file)
+npx @bitrouter/agent estimate   # estimate only (.bitrouter/analysis.json)
 ```
 
-Flags: `--out-dir <dir>`, `--model <id>`, `--target <local|cloud>`, `--yes`,
-`--debug`.
+Flags: `--out-dir <dir>`, `--model <id>`, `--target <local|cloud>`, `--offline`,
+`--yes`, `--debug`.
+
+By default the analysis is done by a pi agent routed through BitRouter (with a
+consent prompt before any code is sent). Pass `--offline` — or if the router is
+unreachable, the tool falls back automatically — to run a fully local static
+analysis instead: nothing leaves your machine, and no LLM is required.
 
 ### Targets
 

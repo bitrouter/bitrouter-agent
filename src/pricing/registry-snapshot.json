@@ -1,0 +1,433 @@
+{
+  "generatedFrom": "bitrouter/registry",
+  "providers": {
+    "akashml": {
+      "apiBase": "https://api.akashml.com/v1"
+    },
+    "alibaba_cn": {
+      "apiBase": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    },
+    "alibaba_coding_plan_sg": {
+      "apiBase": "https://coding-intl.dashscope.aliyuncs.com/v1"
+    },
+    "alibaba_sg": {
+      "apiBase": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+    },
+    "alibaba_us": {
+      "apiBase": "https://dashscope-us.aliyuncs.com/compatible-mode/v1"
+    },
+    "ambient": {
+      "apiBase": "https://api.ambient.xyz/v1",
+      "env": "AMBIENT_API_KEY"
+    },
+    "anthropic": {
+      "apiBase": "https://api.anthropic.com/v1",
+      "env": "ANTHROPIC_API_KEY"
+    },
+    "bitrouter": {
+      "apiBase": "https://api.bitrouter.ai/v1",
+      "env": "BITROUTER_API_KEY"
+    },
+    "cerebras": {
+      "apiBase": "https://api.cerebras.ai/v1"
+    },
+    "chutes": {
+      "apiBase": "https://llm.chutes.ai/v1"
+    },
+    "claude-code": {
+      "apiBase": "https://api.anthropic.com/v1"
+    },
+    "deepseek": {
+      "apiBase": "https://api.deepseek.com"
+    },
+    "github-copilot": {
+      "apiBase": "https://api.githubcopilot.com"
+    },
+    "google-ai": {
+      "apiBase": "https://generativelanguage.googleapis.com/v1beta"
+    },
+    "google": {
+      "apiBase": "https://generativelanguage.googleapis.com/v1beta",
+      "env": "GEMINI_API_KEY"
+    },
+    "ionet": {
+      "apiBase": "https://api.intelligence.io.solutions/api/v1"
+    },
+    "minimax": {
+      "apiBase": "https://api.minimax.io/anthropic/v1"
+    },
+    "minimax_cn": {
+      "apiBase": "https://api.minimaxi.com/anthropic/v1"
+    },
+    "moonshotai": {
+      "apiBase": "https://api.moonshot.ai/v1"
+    },
+    "moonshotai_coding_plan": {
+      "apiBase": "https://api.kimi.com/coding/v1"
+    },
+    "openai-codex": {
+      "apiBase": "https://chatgpt.com/backend-api/codex"
+    },
+    "openai": {
+      "apiBase": "https://api.openai.com/v1",
+      "env": "OPENAI_API_KEY"
+    },
+    "opencode-go": {
+      "apiBase": "https://opencode.ai/zen/go/v1",
+      "env": "OPENCODE_ZEN_API_KEY"
+    },
+    "opencode-zen": {
+      "apiBase": "https://opencode.ai/zen/v1",
+      "env": "OPENCODE_ZEN_API_KEY"
+    },
+    "openrouter": {
+      "apiBase": "https://openrouter.ai/api/v1",
+      "env": "OPENROUTER_API_KEY"
+    },
+    "redpill": {
+      "apiBase": "https://api.redpill.ai/v1"
+    },
+    "stepfun": {
+      "apiBase": "https://api.stepfun.ai/v1"
+    },
+    "stepfun_cn": {
+      "apiBase": "https://api.stepfun.com/v1"
+    },
+    "stepfun_step_plan": {
+      "apiBase": "https://api.stepfun.ai/step_plan/v1"
+    },
+    "stepfun_step_plan_cn": {
+      "apiBase": "https://api.stepfun.com/step_plan/v1"
+    },
+    "supergrok": {
+      "apiBase": "https://api.x.ai/v1"
+    },
+    "tencent": {
+      "apiBase": "https://tokenhub-intl.tencentmaas.com/v1"
+    },
+    "tencent_cn": {
+      "apiBase": "https://tokenhub.tencentmaas.com/v1"
+    },
+    "tinfoil": {
+      "apiBase": "https://inference.tinfoil.sh/v1"
+    },
+    "worldrouter": {
+      "apiBase": "https://inference-api.worldrouter.ai/v1"
+    },
+    "xai": {
+      "apiBase": "https://api.x.ai/v1"
+    },
+    "xiaomi": {
+      "apiBase": "https://api.xiaomimimo.com/v1"
+    },
+    "xiaomi_token_plan_ams": {
+      "apiBase": "https://token-plan-ams.xiaomimimo.com/v1"
+    },
+    "xiaomi_token_plan_cn": {
+      "apiBase": "https://token-plan-cn.xiaomimimo.com/v1"
+    },
+    "xiaomi_token_plan_sgp": {
+      "apiBase": "https://token-plan-sgp.xiaomimimo.com/v1"
+    },
+    "zai": {
+      "apiBase": "https://api.z.ai/api/paas/v4"
+    },
+    "zai_coding_plan": {
+      "apiBase": "https://api.z.ai/api/coding/paas/v4"
+    }
+  },
+  "models": {
+    "deepseek/deepseek-v4-flash": {
+      "input": 0.09,
+      "output": 0.18,
+      "provider": "openrouter",
+      "family": "deepseek-flash",
+      "openWeights": true
+    },
+    "minimax/minimax-m2.5": {
+      "input": 0.15,
+      "output": 0.9,
+      "provider": "openrouter",
+      "family": "minimax",
+      "openWeights": true
+    },
+    "moonshotai/kimi-k2.6": {
+      "input": 0.66,
+      "output": 3.41,
+      "provider": "openrouter",
+      "family": "kimi-k2",
+      "openWeights": true
+    },
+    "qwen/qwen3.7-max": {
+      "input": 1.25,
+      "output": 3.75,
+      "provider": "openrouter",
+      "family": "qwen3.7",
+      "openWeights": false
+    },
+    "qwen/qwen3.7-plus": {
+      "input": 0.276,
+      "output": 1.101,
+      "provider": "alibaba_cn",
+      "family": "qwen3.7",
+      "openWeights": false
+    },
+    "qwen/qwen3.6-plus": {
+      "input": 0.276,
+      "output": 1.651,
+      "provider": "alibaba_cn",
+      "openWeights": false
+    },
+    "qwen/qwen3.6-flash": {
+      "input": 0.165,
+      "output": 0.99,
+      "provider": "alibaba_cn",
+      "family": "qwen3.6",
+      "openWeights": false
+    },
+    "moonshotai/kimi-k2.7-code": {
+      "input": 0.612,
+      "output": 3.069,
+      "provider": "openrouter",
+      "family": "kimi-k2",
+      "openWeights": true
+    },
+    "anthropic/claude-opus-4.8": {
+      "input": 5,
+      "output": 25,
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "openWeights": false
+    },
+    "anthropic/claude-opus-4.7": {
+      "input": 5,
+      "output": 25,
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "openWeights": false
+    },
+    "anthropic/claude-opus-4.6": {
+      "input": 5,
+      "output": 25,
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "openWeights": false
+    },
+    "anthropic/claude-sonnet-5": {
+      "input": 2,
+      "output": 10,
+      "provider": "anthropic",
+      "family": "claude-sonnet",
+      "openWeights": false
+    },
+    "anthropic/claude-sonnet-4.6": {
+      "input": 3,
+      "output": 15,
+      "provider": "anthropic",
+      "family": "claude-sonnet",
+      "openWeights": false
+    },
+    "anthropic/claude-sonnet-4.5": {
+      "input": 3,
+      "output": 15,
+      "provider": "anthropic",
+      "openWeights": false
+    },
+    "anthropic/claude-fable-5": {
+      "input": 10,
+      "output": 50,
+      "provider": "anthropic",
+      "family": "claude-fable",
+      "openWeights": false
+    },
+    "anthropic/claude-haiku-4.5": {
+      "input": 1,
+      "output": 5,
+      "provider": "anthropic",
+      "family": "claude-haiku",
+      "openWeights": false
+    },
+    "openai/gpt-oss-120b": {
+      "input": 0.039,
+      "output": 0.18,
+      "provider": "openrouter",
+      "openWeights": false
+    },
+    "moonshotai/kimi-k2.5": {
+      "input": 0.375,
+      "output": 2.025,
+      "provider": "openrouter",
+      "family": "kimi-k2",
+      "openWeights": true
+    },
+    "z-ai/glm-5.1": {
+      "input": 0.98,
+      "output": 3.08,
+      "provider": "openrouter",
+      "family": "glm",
+      "openWeights": true
+    },
+    "z-ai/glm-5": {
+      "input": 0.6,
+      "output": 1.92,
+      "provider": "openrouter",
+      "family": "glm",
+      "openWeights": true
+    },
+    "deepseek/deepseek-v3.2": {
+      "input": 0.2288,
+      "output": 0.3432,
+      "provider": "openrouter",
+      "family": "deepseek",
+      "openWeights": true
+    },
+    "xiaomi/mimo-v2-flash": {
+      "input": 0.09,
+      "output": 0.29,
+      "provider": "chutes",
+      "openWeights": false
+    },
+    "deepseek/deepseek-v4-pro": {
+      "input": 0.435,
+      "output": 0.87,
+      "provider": "openrouter",
+      "family": "deepseek-thinking",
+      "openWeights": true
+    },
+    "google/gemini-3.1-pro-preview": {
+      "input": 2,
+      "output": 12,
+      "provider": "google",
+      "family": "gemini-pro",
+      "openWeights": false
+    },
+    "google/gemini-3.5-flash": {
+      "input": 1.5,
+      "output": 9,
+      "provider": "google",
+      "family": "gemini-flash",
+      "openWeights": false
+    },
+    "google/gemini-2.5-pro-preview": {
+      "input": 1.25,
+      "output": 10,
+      "provider": "google",
+      "openWeights": false
+    },
+    "google/gemini-3.1-flash-lite-preview": {
+      "input": 0.25,
+      "output": 1.5,
+      "provider": "google",
+      "family": "gemini-flash-lite",
+      "openWeights": false
+    },
+    "minimax/minimax-m2.7": {
+      "input": 0.25,
+      "output": 1,
+      "provider": "openrouter",
+      "family": "minimax",
+      "openWeights": true
+    },
+    "minimax/minimax-m3": {
+      "input": 0.3,
+      "output": 1.2,
+      "provider": "opencode-zen",
+      "family": "minimax",
+      "openWeights": true
+    },
+    "openai/gpt-5.5": {
+      "input": 5,
+      "output": 30,
+      "provider": "openai",
+      "family": "gpt",
+      "openWeights": false
+    },
+    "openai/gpt-5.4": {
+      "input": 2.5,
+      "output": 15,
+      "provider": "openai",
+      "family": "gpt",
+      "openWeights": false
+    },
+    "openai/gpt-5.4-mini": {
+      "input": 0.75,
+      "output": 4.5,
+      "provider": "openai",
+      "family": "gpt-mini",
+      "openWeights": false
+    },
+    "z-ai/glm-5.2": {
+      "input": 1,
+      "output": 4,
+      "provider": "openrouter",
+      "family": "glm",
+      "openWeights": true
+    },
+    "x-ai/grok-build-0.1": {
+      "input": 1,
+      "output": 2,
+      "provider": "opencode-zen",
+      "family": "grok",
+      "openWeights": false
+    },
+    "x-ai/grok-4.20": {
+      "input": 1.25,
+      "output": 2.5,
+      "provider": "openrouter",
+      "family": "grok",
+      "openWeights": false
+    },
+    "x-ai/grok-4.3": {
+      "input": 1.25,
+      "output": 2.5,
+      "provider": "openrouter",
+      "family": "grok",
+      "openWeights": false
+    },
+    "xiaomi/mimo-v2.5": {
+      "input": 0.14,
+      "output": 0.28,
+      "provider": "openrouter",
+      "family": "mimo",
+      "openWeights": true
+    },
+    "xiaomi/mimo-v2.5-pro": {
+      "input": 0.435,
+      "output": 0.87,
+      "provider": "openrouter",
+      "family": "mimo",
+      "openWeights": true
+    },
+    "stepfun/step-3.7-flash": {
+      "input": 0.2,
+      "output": 1.15,
+      "provider": "openrouter",
+      "openWeights": true
+    },
+    "stepfun/step-3.5-flash": {
+      "input": 0.09,
+      "output": 0.3,
+      "provider": "openrouter",
+      "openWeights": true
+    },
+    "x-ai/grok-4.20-multi-agent": {
+      "input": 1.25,
+      "output": 2.5,
+      "provider": "openrouter",
+      "family": "grok",
+      "openWeights": false
+    },
+    "xiaomi/mimo-v2-pro": {
+      "input": 1,
+      "output": 3,
+      "provider": "xiaomi",
+      "openWeights": false
+    },
+    "xiaomi/mimo-v2-omni": {
+      "input": 0.4,
+      "output": 2,
+      "provider": "xiaomi",
+      "openWeights": false
+    }
+  }
+}
