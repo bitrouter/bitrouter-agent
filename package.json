@@ -1,0 +1,46 @@
+{
+  "name": "@bitrouter/agent",
+  "version": "0.1.0",
+  "description": "CLI wizard that analyzes your agentic codebase and generates a BitRouter policy, audit, and savings estimate",
+  "type": "module",
+  "bin": {
+    "bitrouter-agent": "dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "SPEC.md"
+  ],
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "build": "tsup && chmod +x dist/bin.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint . && prettier --check \"src/**/*.ts\" \"*.ts\"",
+    "fix": "eslint . --fix && prettier --write \"src/**/*.ts\" \"*.ts\"",
+    "sync-registry": "tsx scripts/sync-registry.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "^0.80.0",
+    "fast-glob": "^3.3.3",
+    "semver": "^7.6.0",
+    "yaml": "^2.5.0",
+    "yargs": "^17.7.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.13.0",
+    "@types/node": "^22.8.0",
+    "@types/semver": "^7.5.8",
+    "@types/yargs": "^17.0.33",
+    "eslint": "^9.13.0",
+    "prettier": "^3.3.3",
+    "tsup": "^8.3.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.12.0",
+    "vitest": "^2.1.0"
+  }
+}

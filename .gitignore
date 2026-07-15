@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Artifacts produced by a dev run at the repo root (tests use a temp --out-dir)
+/.bitrouter/
+/bitrouter.yaml
+/bitrouter-audit.md
