@@ -5,11 +5,11 @@ import {
   selectModelId,
   pickAgentModel,
   BitrouterUnreachableError,
-  type DiscoveredModel,
 } from './provider';
+import type { RawModel } from './models';
 import type { RunConfig } from '../config';
 
-function mockFetch(models: DiscoveredModel[], ok = true): typeof fetch {
+function mockFetch(models: RawModel[], ok = true): typeof fetch {
   return (async () => ({
     ok,
     status: ok ? 200 : 503,

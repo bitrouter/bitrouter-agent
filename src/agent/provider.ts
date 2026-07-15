@@ -1,13 +1,6 @@
 import { resolveTarget, type Target } from './target';
 import type { RunConfig } from '../config';
-
-/** A model as returned by BitRouter's enriched `GET /v1/models`. */
-export interface DiscoveredModel {
-  id: string;
-  name?: string;
-  reasoning?: boolean;
-  contextWindow?: number;
-}
+import type { RawModel } from './models';
 
 /** Raised when BitRouter can't be reached, with a user-actionable hint. */
 export class BitrouterUnreachableError extends Error {
@@ -26,7 +19,7 @@ export class BitrouterUnreachableError extends Error {
 export async function discoverModels(
   target: Target,
   fetchImpl: typeof fetch = fetch,
-): Promise<DiscoveredModel[]> {
+): Promise<RawModel[]> {
   const headers: Record<string, string> = {};
   if (target.apiKey) headers['Authorization'] = `Bearer ${target.apiKey}`;
   let res: Response;
@@ -37,7 +30,7 @@ export async function discoverModels(
   }
   if (!res.ok)
     throw new BitrouterUnreachableError(target, `HTTP ${res.status}`);
-  const payload = (await res.json()) as { data?: DiscoveredModel[] };
+  const payload = (await res.json()) as { data?: RawModel[] };
   return payload.data ?? [];
 }
 
@@ -58,15 +51,12 @@ const PREFERRED = [
   'deepseek',
 ];
 
-/** The pi-addressable id for a discovered model, e.g. `bitrouter/<id>`. */
+/** The pi-addressable ref for a discovered model, e.g. `bitrouter/<id>`. */
 function toRef(id: string): string {
   return id.startsWith('bitrouter/') ? id : `bitrouter/${id}`;
 }
 
-export function selectModelId(
-  models: DiscoveredModel[],
-  explicit?: string,
-): string {
+export function selectModelId(models: RawModel[], explicit?: string): string {
   if (explicit) return toRef(explicit);
   if (models.length === 0) throw new Error('no models discovered');
   for (const pref of PREFERRED) {
@@ -76,16 +66,22 @@ export function selectModelId(
   return toRef(models[0].id);
 }
 
+export interface AgentModelPick {
+  target: Target;
+  rawModels: RawModel[];
+  /** `bitrouter/<id>` reference for the agent's own model. */
+  modelRef: string;
+}
+
 /**
- * Resolve the agent's own model id up front (before session creation), since
- * the `bitrouter` provider only registers during `bindExtensions`.
+ * Resolve the agent's own model up front (before session creation), since the
+ * `bitrouter` provider only becomes selectable once registered.
  */
 export async function pickAgentModel(
   cfg: RunConfig,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ target: Target; modelRef: string }> {
+): Promise<AgentModelPick> {
   const target = resolveTarget(cfg.target);
-  // An explicit --model still validates reachability so failures surface early.
-  const models = await discoverModels(target, fetchImpl);
-  return { target, modelRef: selectModelId(models, cfg.model) };
+  const rawModels = await discoverModels(target, fetchImpl);
+  return { target, rawModels, modelRef: selectModelId(rawModels, cfg.model) };
 }
