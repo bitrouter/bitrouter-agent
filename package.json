@@ -4,20 +4,34 @@
   "description": "CLI wizard that analyzes your agentic codebase and generates a BitRouter policy, audit, and savings estimate",
   "type": "module",
   "bin": {
-    "bitrouter-agent": "dist/bin.js"
+    "bitrouter-agent": "dist/bin.js",
+    "bitrouter": "dist/pi/launch.js"
   },
   "files": [
     "dist",
+    "skills",
     "README.md",
     "SPEC.md"
   ],
+  "keywords": [
+    "pi-package"
+  ],
+  "pi": {
+    "extensions": [
+      "./dist/pi/extension.js"
+    ],
+    "skills": [
+      "./skills"
+    ]
+  },
   "engines": {
     "node": ">=22.22.0"
   },
   "scripts": {
-    "build": "tsup && chmod +x dist/bin.js",
+    "build": "tsup && chmod +x dist/bin.js dist/pi/launch.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "vitest run .e2e.test.ts",
     "test:watch": "vitest",
     "lint": "eslint . && prettier --check \"src/**/*.ts\" \"*.ts\"",
     "fix": "eslint . --fix && prettier --write \"src/**/*.ts\" \"*.ts\"",
