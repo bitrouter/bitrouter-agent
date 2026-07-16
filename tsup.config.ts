@@ -4,7 +4,13 @@ import { defineConfig } from 'tsup';
 // runtime) — important because pi-coding-agent uses dynamic imports that must
 // not be bundled.
 export default defineConfig({
-  entry: ['bin.ts'],
+  // Object form pins output paths: dist/bin.js, dist/pi/extension.js,
+  // dist/pi/launch.js (the `bitrouter` branded launcher).
+  entry: {
+    bin: 'bin.ts',
+    'pi/extension': 'src/pi/extension.ts',
+    'pi/launch': 'src/pi/launch.ts',
+  },
   format: ['esm'],
   target: 'node22',
   platform: 'node',
