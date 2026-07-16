@@ -22,6 +22,8 @@ export interface AnalysisSessionArgs {
   /** `bitrouter/<id>` reference chosen for the agent's own model. */
   modelRef: string;
   customTools: ToolDefinition[];
+  /** Override the system prompt (defaults to the analysis SYSTEM_PROMPT). */
+  systemPrompt?: string;
 }
 
 /**
@@ -53,7 +55,7 @@ export async function createAnalysisSession(
   const resourceLoader = new DefaultResourceLoader({
     cwd: args.installDir,
     agentDir: getAgentDir(),
-    systemPrompt: SYSTEM_PROMPT,
+    systemPrompt: args.systemPrompt ?? SYSTEM_PROMPT,
     noExtensions: true,
     noSkills: true,
     noPromptTemplates: true,

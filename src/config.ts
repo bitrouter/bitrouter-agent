@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { Arguments } from 'yargs';
+import { DEFAULT_WINDOW_DAYS, MIN_REQUESTS } from './telemetry/index';
 
 /** Everything a run needs, resolved from argv + the environment. */
 export interface RunConfig {
@@ -17,6 +18,17 @@ export interface RunConfig {
   offline: boolean;
   /** Verbose logging. */
   debug: boolean;
+  /** Observed mode: metering DB override (a path or `sqlite://` url). */
+  dbOverride?: string;
+  /** Observed mode: lookback window in days. */
+  windowDays: number;
+  /** Observed mode: minimum metered requests before trusting the estimate. */
+  minRequests: number;
+}
+
+function posInt(v: unknown, fallback: number): number {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
 export function resolveConfig(argv: Arguments): RunConfig {
@@ -31,5 +43,8 @@ export function resolveConfig(argv: Arguments): RunConfig {
     yes: Boolean(argv.yes),
     offline: Boolean(argv.offline),
     debug: Boolean(argv.debug),
+    dbOverride: argv.db ? String(argv.db) : undefined,
+    windowDays: posInt(argv.since, DEFAULT_WINDOW_DAYS),
+    minRequests: posInt(argv['min-requests'], MIN_REQUESTS),
   };
 }

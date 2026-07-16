@@ -2,6 +2,7 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import type { Argv } from 'yargs';
 import { toCommandModule, type Command } from './commands/command';
+import { DEFAULT_WINDOW_DAYS, MIN_REQUESTS } from './telemetry/index';
 
 /** Global options applied to every command; also read from `BITROUTER_AGENT_*`. */
 export const GLOBAL_OPTIONS = {
@@ -33,6 +34,21 @@ export const GLOBAL_OPTIONS = {
     describe: 'Verbose logging',
     type: 'boolean' as const,
     default: false,
+  },
+  db: {
+    describe:
+      'Observed mode: metering DB path or url (default: from bitrouter.yaml, else ./bitrouter.db)',
+    type: 'string' as const,
+  },
+  since: {
+    describe: 'Observed mode: lookback window in days',
+    type: 'number' as const,
+    default: DEFAULT_WINDOW_DAYS,
+  },
+  'min-requests': {
+    describe: 'Observed mode: minimum metered requests to trust the estimate',
+    type: 'number' as const,
+    default: MIN_REQUESTS,
   },
 };
 

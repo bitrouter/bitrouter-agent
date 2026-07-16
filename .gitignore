@@ -8,3 +8,6 @@ coverage/
 /.bitrouter/
 /bitrouter.yaml
 /bitrouter-audit.md
+/bitrouter.proposed.yaml
+/bitrouter.optimized.yaml
+/bitrouter-optimizer.md
