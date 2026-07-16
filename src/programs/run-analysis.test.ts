@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,8 @@ function cfg(out: string): RunConfig {
     yes: true,
     offline: true,
     debug: false,
+    windowDays: 30,
+    minRequests: 20,
   };
 }
 
@@ -74,6 +76,30 @@ describe('runAnalysis (offline)', () => {
     expect(analysis.schemaVersion).toBe(1);
     expect(analysis.models).toHaveLength(2);
     expect(typeof analysis.estimate.blendedReductionPct).toBe('number');
+  });
+
+  it('never overwrites an existing user bitrouter.yaml (writes a proposal instead)', async () => {
+    const userYaml = '# hand-written\nserver:\n  listen: 0.0.0.0:9999\n';
+    await writeFile(path.join(out, 'bitrouter.yaml'), userYaml, 'utf8');
+
+    const res = await runAnalysis(cfg(out), noopUI, {
+      yaml: true,
+      audit: false,
+    });
+
+    // The user's file is untouched…
+    expect(await readFile(path.join(out, 'bitrouter.yaml'), 'utf8')).toBe(
+      userYaml,
+    );
+    // …and the generated policy went to a proposal file instead.
+    expect(
+      res.artifacts.some((a) => a.endsWith('bitrouter.proposed.yaml')),
+    ).toBe(true);
+    const proposed = await readFile(
+      path.join(out, 'bitrouter.proposed.yaml'),
+      'utf8',
+    );
+    expect(proposed).toContain('providers:');
   });
 
   it('audit command produces no yaml', async () => {

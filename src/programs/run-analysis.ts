@@ -12,6 +12,7 @@ import {
   mergeAnalysis,
 } from '../artifacts';
 import { pickAgentModel } from '../agent/provider';
+import { resolveTarget } from '../agent/target';
 import { createAnalysisSession } from '../agent/session';
 import { createEmitYamlTool } from '../agent/tools/emit-yaml';
 import {
@@ -40,9 +41,13 @@ export interface AnalysisResult {
 }
 
 function disclosureText(cfg: RunConfig): string {
-  return cfg.offline
-    ? 'Data handling: running fully offline — your code is scanned locally and nothing leaves your machine.'
-    : `Data handling: to analyze your code, snippets are sent to a model via BitRouter (target: ${cfg.target}). No artifacts are uploaded.`;
+  if (cfg.offline) {
+    return 'Data handling: running fully offline — your code is scanned locally and nothing leaves your machine.';
+  }
+  // Disclose the ACTUAL destination: BITROUTER_TARGET/BITROUTER_BASE_URL can
+  // override --target, so resolve it rather than echo the flag.
+  const t = resolveTarget(cfg.target);
+  return `Data handling: to analyze your code, snippets are sent to a model via BitRouter (${t.mode} → ${t.baseUrl}). No artifacts are uploaded.`;
 }
 
 export async function runAnalysis(
@@ -57,7 +62,7 @@ export async function runAnalysis(
   if (cfg.offline) {
     ui.step('Analyzing offline (static scan)…');
     return {
-      artifacts: await runOffline(cfg, detection, scan, produce),
+      artifacts: await runOffline(cfg, detection, scan, produce, ui),
       mode: 'offline',
     };
   }
@@ -68,7 +73,7 @@ export async function runAnalysis(
   if (!consented) {
     ui.warn('Consent declined — using offline analysis instead.');
     return {
-      artifacts: await runOffline(cfg, detection, scan, produce),
+      artifacts: await runOffline(cfg, detection, scan, produce, ui),
       mode: 'offline',
     };
   }
@@ -85,7 +90,7 @@ export async function runAnalysis(
     ui.warn(`LLM path unavailable (${msg}) — using offline analysis.`);
   }
   return {
-    artifacts: await runOffline(cfg, detection, scan, produce),
+    artifacts: await runOffline(cfg, detection, scan, produce, ui),
     mode: 'offline',
   };
 }
@@ -95,6 +100,7 @@ async function runOffline(
   detection: DetectionResult,
   scan: ScanResult,
   produce: Produce,
+  ui: WizardUI,
 ): Promise<string[]> {
   const estimate = estimateFromScan(scan);
   const artifacts: string[] = [];
@@ -104,6 +110,11 @@ async function runOffline(
     if (!res.ok) {
       throw new Error(
         `generated bitrouter.yaml failed validation: ${res.errors.join('; ')}`,
+      );
+    }
+    if (res.redirected) {
+      ui.warn(
+        `Existing bitrouter.yaml left untouched — wrote the generated policy to ${res.file}. Review and merge.`,
       );
     }
     artifacts.push(res.file);

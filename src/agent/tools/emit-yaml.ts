@@ -1,6 +1,7 @@
 import { defineTool } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { writeYamlArtifact } from '../../artifacts';
+import { findSecretLiterals } from '../../secrets';
 
 /**
  * The agent supplies only the YAML content; the target path is fixed to
@@ -22,6 +23,18 @@ export function createEmitYamlTool(
       }),
     }),
     async execute(_toolCallId, params) {
+      const leaks = findSecretLiterals(params.yaml);
+      if (leaks.length > 0) {
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: `Refusing to write: the config contains literal secrets (${leaks.join(', ')}). Replace every key with a \${VAR} placeholder and call emit_bitrouter_yaml again.`,
+            },
+          ],
+          details: {},
+        };
+      }
       const res = await writeYamlArtifact(outDir, params.yaml);
       if (!res.ok) {
         return {
@@ -35,11 +48,14 @@ export function createEmitYamlTool(
         };
       }
       onEmit(res.file);
+      const note = res.redirected
+        ? ' (an existing bitrouter.yaml was preserved; this is a proposal to review)'
+        : '';
       return {
         content: [
           {
             type: 'text' as const,
-            text: `Wrote ${res.file} (validated via ${res.validator}).`,
+            text: `Wrote ${res.file} (validated via ${res.validator})${note}.`,
           },
         ],
         details: {},

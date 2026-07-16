@@ -1,5 +1,6 @@
 import type { DetectionResult } from '../detection/index';
 import type { ScanResult } from '../analysis/scan';
+import type { ObservedEstimate } from '../telemetry/observed';
 
 export const SYSTEM_PROMPT = `You are bitrouter-agent — a READ-ONLY analysis assistant that inspects an existing agentic codebase and helps the user adopt BitRouter (a cost-optimizing LLM gateway at http://localhost:4356) to cut LLM spend.
 
@@ -86,4 +87,55 @@ Requirements:
 - Under \`providers:\`, declare each provider in use with \`api_base\` and \`api_key: \${VAR}\` (placeholder) and a \`models:\` list.
 - Under \`models:\`, define a virtual model with \`strategy: priority\` whose \`endpoints\` route routine work to a cheaper/open model first and fall back to the current frontier model.
 - Call emit_bitrouter_yaml with the complete YAML. If it returns validation errors, fix and call again until it validates.`;
+}
+
+/** System prompt for the observed (optimize) session — a tightened, data-grounded variant. */
+export const OPTIMIZE_SYSTEM_PROMPT = `You are bitrouter-agent's optimizer — a READ-ONLY assistant that tightens a BitRouter routing policy using REAL metered traffic from the user's running daemon.
+
+Hard rules:
+- You have READ-ONLY tools (read, grep, find, ls) and produce results ONLY via emit_optimized_yaml. You CANNOT modify the user's source or their existing bitrouter.yaml.
+- Never emit a real API key. Secrets are always \${VAR} placeholders.
+- Ground every routing choice in the observed data you are given — the dollars actually spent, not guesses.
+
+Call-class rubric (for judging routine share):
+- routine: file reads, summarization, formatting, extraction, scaffolding, retries — a cheaper open model handles these well.
+- complex: planning, multi-step reasoning, hard code generation — justifies a frontier model.
+
+Tools beyond read-only exploration:
+- registry_price_lookup(modelId): per-Mtok price + cheapest open-weight alternative.
+- emit_optimized_yaml(yaml): validate + write the proposed bitrouter.optimized.yaml.
+
+Finish discipline: end by calling emit_optimized_yaml exactly once. If it returns validation errors, fix your output and call it again.`;
+
+function observedSummary(o: ObservedEstimate): string {
+  if (o.perModel.length === 0) return 'No metered models in the window.';
+  return o.perModel
+    .map(
+      (p) =>
+        `- ${p.providerId}/${p.modelId}${p.registryId ? ` (registry: ${p.registryId})` : ''}: ${p.calls} calls, $${p.spendUsd.toFixed(2)} spent, ${p.effectiveRate != null ? `$${p.effectiveRate.toFixed(2)}/Mtok paid` : 'rate unknown'}, ~${(p.routineShare * 100).toFixed(0)}% routine, open alt ${p.openAlt ?? 'n/a'}`,
+    )
+    .join('\n');
+}
+
+export function buildPolicyDiffPrompt(
+  detection: DetectionResult,
+  scan: ScanResult,
+  observed: ObservedEstimate,
+  currentYaml: string | null,
+): string {
+  return `Tighten this codebase's BitRouter policy using observed traffic.
+
+${context(detection, scan)}
+
+OBSERVED metered traffic (${observed.spanDays.toFixed(1)} days, ${observed.totalCalls} requests, $${observed.observedSpendUsd.toFixed(2)} spent):
+${observedSummary(observed)}
+
+Current bitrouter.yaml:
+${currentYaml ? '```yaml\n' + currentYaml + '\n```' : '(none found — propose a starting policy)'}
+
+Steps:
+1. Optionally call registry_price_lookup to confirm the cheapest open alternative for the biggest spenders.
+2. Propose a tightened policy that routes the ROUTINE share of the highest-spend models to a cheap open model first, keeping each current model as the priority fallback so quality never regresses.
+3. Declare only providers/models that actually appear in the observed traffic (plus the open alternative). Use \${VAR} placeholders for keys. Put the OPENAI_BASE_URL=http://localhost:4356 adoption note and \`bitrouter start\` as YAML comments at the top.
+4. Call emit_optimized_yaml with the complete YAML. If it returns validation errors, fix and call again until it validates.`;
 }

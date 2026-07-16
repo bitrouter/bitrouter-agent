@@ -24,6 +24,8 @@ const cfg: RunConfig = {
   yes: true,
   offline: false,
   debug: false,
+  windowDays: 30,
+  minRequests: 20,
 };
 
 describe('resolveTarget', () => {
