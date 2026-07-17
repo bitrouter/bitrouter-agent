@@ -6,8 +6,9 @@ import {
   resolveAgentDir,
   resolvePiCli,
   resolveProviderExtension,
-  buildPiArgs,
+  buildLaunchArgs,
 } from './launch-lib';
+import { APPLIANCE_SYSTEM_PROMPT } from '../agent/prompts';
 
 /**
  * `bitrouter` launcher — boots the pi host with the BitRouter provider extension
@@ -24,13 +25,22 @@ const agentExtension = path.join(here, 'extension.js');
 const resolve = (id: string): string => fileURLToPath(import.meta.resolve(id));
 const piCli = resolvePiCli(resolve);
 const providerExtension = resolveProviderExtension(resolve, packageRoot);
+const agentDir = resolveAgentDir();
 
 const child = spawn(
   process.execPath,
-  buildPiArgs(piCli, agentExtension, providerExtension, process.argv.slice(2)),
+  buildLaunchArgs({
+    piCli,
+    agentExtension,
+    providerExtension,
+    packageRoot,
+    agentDir,
+    forwardArgs: process.argv.slice(2),
+    systemPrompt: APPLIANCE_SYSTEM_PROMPT,
+  }),
   {
     stdio: 'inherit',
-    env: { ...process.env, PI_CODING_AGENT_DIR: resolveAgentDir() },
+    env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
   },
 );
 

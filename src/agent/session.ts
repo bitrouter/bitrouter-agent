@@ -10,7 +10,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import type { Target } from './target';
 import { mapToProviderModel, type RawModel } from './models';
-import { SYSTEM_PROMPT } from './prompts';
+import { ANALYSIS_SYSTEM_PROMPT } from './prompts';
 
 /** Read-only built-in tools the agent is allowed to use. */
 const READONLY_TOOLS = ['read', 'grep', 'find', 'ls'];
@@ -22,7 +22,7 @@ export interface AnalysisSessionArgs {
   /** `bitrouter/<id>` reference chosen for the agent's own model. */
   modelRef: string;
   customTools: ToolDefinition[];
-  /** Override the system prompt (defaults to the analysis SYSTEM_PROMPT). */
+  /** Override the system prompt (defaults to ANALYSIS_SYSTEM_PROMPT). */
   systemPrompt?: string;
 }
 
@@ -55,7 +55,7 @@ export async function createAnalysisSession(
   const resourceLoader = new DefaultResourceLoader({
     cwd: args.installDir,
     agentDir: getAgentDir(),
-    systemPrompt: args.systemPrompt ?? SYSTEM_PROMPT,
+    systemPrompt: args.systemPrompt ?? ANALYSIS_SYSTEM_PROMPT,
     noExtensions: true,
     noSkills: true,
     noPromptTemplates: true,

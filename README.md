@@ -70,6 +70,49 @@ optimizer cleanly falls back to the cold-start rate card).
   `http://127.0.0.1:4356`. Run `bitrouter start` first.
 - `cloud` — routes through BitRouter Cloud. Run `bitrouter auth login` first.
 
+## Interactive session (`bitrouter`)
+
+Running `bitrouter` (instead of `pi`) starts a BitRouter-branded, **read-only**
+chat session: it can inspect your codebase and run the `estimate` / `audit` /
+`optimize` tools and the `/bitrouter` command, but it cannot edit files or run
+shell commands. Its identity, tool set, and skills are locked to BitRouter, and
+its config lives under `~/.bitrouter/agent` rather than pi's `~/.pi`.
+
+### Skills
+
+By default the session loads **only BitRouter-family skills** — every skill
+whose front-matter `name` is `bitrouter` or `bitrouter-<thing>` (e.g. the bundled
+`bitrouter` analysis skill and the provider's `bitrouter-pi` setup skill). pi's
+usual skill auto-discovery (`~/.agents/skills`, ancestor `.agents/skills`, …) is
+otherwise disabled, so unrelated skills don't leak into the appliance.
+
+**Naming convention.** To have a skill auto-load, name it `bitrouter` or
+`bitrouter-<thing>`. The launcher discovers it **by declared name** (not by
+directory name), de-duplicates by name (the bundled copy wins over a stray
+`~/.agents/skills` copy), and loads it alongside the rest — no launcher change
+needed. Distinct names like `bitrouter` and `bitrouter-pi` coexist without
+colliding.
+
+**Loading other skills explicitly.** Skills outside the family don't load by
+default, but you can opt any in:
+
+- Per invocation, by path or by bare name:
+
+  ```bash
+  bitrouter --skill ~/.agents/skills/paseo   # by path
+  bitrouter --skill paseo                    # by name (searched in the skill roots)
+  ```
+
+- Persistently, via a `bitrouter.skills` array in
+  `~/.bitrouter/agent/settings.json` (each entry a name or a path):
+
+  ```json
+  { "bitrouter": { "skills": ["paseo", "/abs/path/to/team-skill"] } }
+  ```
+
+  We namespace it under `bitrouter` on purpose — pi reads the top-level `skills`
+  key as auto-discovery *patterns*, so the opt-in list lives under `bitrouter`.
+
 ## Development
 
 ```bash
