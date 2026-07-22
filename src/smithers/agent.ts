@@ -88,6 +88,12 @@ function runtimeFromEnvironment(): SmithersPolicyRuntime {
   };
 }
 
+export function resolveBitRouterBaseURL(explicit?: string): string {
+  return (
+    explicit ?? process.env.BITROUTER_BASE_URL ?? 'http://127.0.0.1:4356/v1'
+  );
+}
+
 /**
  * Create a Smithers-compatible in-process agent whose every provider request
  * carries the current task's stable reward identity. A fresh provider is built
@@ -104,7 +110,7 @@ export function createBitRouterSmithersAgent(
         runtimeFromEnvironment(),
       );
       const provider = createOpenAI({
-        baseURL: options.baseURL ?? 'http://127.0.0.1:4356/v1',
+        baseURL: resolveBitRouterBaseURL(options.baseURL),
         apiKey: options.apiKey ?? 'bitrouter-local',
         headers,
       });

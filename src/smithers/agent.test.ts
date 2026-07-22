@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { buildBitRouterSmithersHeaders } from './agent';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildBitRouterSmithersHeaders,
+  resolveBitRouterBaseURL,
+} from './agent';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('buildBitRouterSmithersHeaders', () => {
   it('maps stable Smithers task context to reward identity headers', () => {
@@ -75,5 +82,13 @@ describe('buildBitRouterSmithersHeaders', () => {
     ]);
     expect(a['x-bitrouter-agent-session-id']).toBe('run-a:node-a:0:0');
     expect(b['x-bitrouter-agent-session-id']).toBe('run-b:node-b:0:0');
+  });
+
+  it('resolves the phase workspace base URL from the environment', () => {
+    vi.stubEnv('BITROUTER_BASE_URL', 'http://127.0.0.1:4567/v1');
+    expect(resolveBitRouterBaseURL()).toBe('http://127.0.0.1:4567/v1');
+    expect(resolveBitRouterBaseURL('http://explicit/v1')).toBe(
+      'http://explicit/v1',
+    );
   });
 });
