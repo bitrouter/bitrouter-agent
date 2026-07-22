@@ -47,11 +47,23 @@ export function resolveSmithersOptimizeConfig(
   base: RunConfig,
 ): SmithersOptimizeConfig | null {
   const requested = [
-    argv['smithers-workflow'],
-    argv['smithers-cases'],
-    argv['smithers-training-cases'],
-    argv['bitrouter-config'],
-  ].some((value) => value !== undefined);
+    'smithers-workflow',
+    'smithers-cases',
+    'smithers-training-cases',
+    'smithers-suite',
+    'smithers-bin',
+    'smithers-arg',
+    'bitrouter-config',
+    'bitrouter-bin',
+    'request-key',
+    'max-training-episodes',
+    'base-port',
+    'min-evaluation-cases',
+    'max-evaluation-cases',
+    'max-quality-drop',
+    'min-cost-reduction',
+    'process-timeout-ms',
+  ].some((name) => argv[name] !== undefined);
   if (!requested) return null;
 
   const workflow = requiredFlag(argv, 'smithers-workflow');

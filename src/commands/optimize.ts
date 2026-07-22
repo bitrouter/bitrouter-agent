@@ -50,37 +50,30 @@ export const optimizeCommand: Command = {
       type: 'string',
     },
     'max-training-episodes': {
-      default: 1,
       describe: 'Maximum Smithers reward-training episodes',
       type: 'number',
     },
     'base-port': {
-      default: 43_560,
       describe: 'First of three isolated localhost BitRouter ports',
       type: 'number',
     },
     'min-evaluation-cases': {
-      default: 20,
       describe: 'Minimum fixed holdout cases',
       type: 'number',
     },
     'max-evaluation-cases': {
-      default: 30,
       describe: 'Maximum fixed holdout cases',
       type: 'number',
     },
     'max-quality-drop': {
-      default: 0.05,
       describe: 'Maximum absolute holdout pass-rate drop',
       type: 'number',
     },
     'min-cost-reduction': {
-      default: 0.2,
       describe: 'Minimum cost-per-success reduction',
       type: 'number',
     },
     'process-timeout-ms': {
-      default: 1_800_000,
       describe: 'Timeout for each supervised process',
       type: 'number',
     },

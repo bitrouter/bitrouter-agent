@@ -62,4 +62,26 @@ describe('resolveSmithersOptimizeConfig', () => {
       ),
     ).toThrow('--smithers-cases');
   });
+
+  it.each([
+    ['smithers-suite', 'release'],
+    ['smithers-bin', 'smithers'],
+    ['smithers-arg', ['--loader', 'tsx']],
+    ['bitrouter-bin', 'bitrouter'],
+    ['request-key', 'smithers|chat|node'],
+    ['max-training-episodes', 2],
+    ['base-port', 45000],
+    ['min-evaluation-cases', 20],
+    ['max-evaluation-cases', 30],
+    ['max-quality-drop', 0.05],
+    ['min-cost-reduction', 0.2],
+    ['process-timeout-ms', 1000],
+  ])('treats --%s as a Smithers-mode request', (flag, value) => {
+    expect(() =>
+      resolveSmithersOptimizeConfig(
+        { [flag]: value } as unknown as Arguments,
+        base,
+      ),
+    ).toThrow('--smithers-workflow');
+  });
 });
