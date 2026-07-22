@@ -64,6 +64,27 @@ Reading the metering DB uses Node's built-in `node:sqlite`. It works out of the
 box on Node ≥ 24; on Node 22–23 run with `--experimental-sqlite` (otherwise the
 optimizer cleanly falls back to the cold-start rate card).
 
+### Optimizer (Smithers terminal reward)
+
+The explicit Smithers mode supervises a strong baseline, one-key economy
+exploration, terminal eval reward, frozen candidate export, and a fresh holdout.
+It accepts the YAML only when quality, critical-case, cost-per-success, and
+byte-determinism gates all pass; it never publishes or edits the active policy.
+
+```bash
+npx @bitrouter/agent optimize \
+  --smithers-workflow eval/workflow.tsx \
+  --smithers-cases eval/cases.jsonl \
+  --bitrouter-config bitrouter.yaml \
+  --bitrouter-bin ./target/release/bitrouter \
+  --out-dir artifacts \
+  --yes
+```
+
+See [Smithers reward-supervised policy optimization](docs/smithers-reward-optimizer.md)
+for the policy prerequisites, acceptance contract, artifacts, and production
+limitations.
+
 ### Targets
 
 - `local` (default) — routes through a BitRouter daemon at

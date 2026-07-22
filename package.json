@@ -45,8 +45,8 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.5",
-    "@smithers-orchestrator/agents": "^0.29.0",
     "@earendil-works/pi-coding-agent": "^0.80.0",
+    "@smithers-orchestrator/agents": "^0.29.0",
     "fast-glob": "^3.3.3",
     "semver": "^7.6.0",
     "typebox": "1.1.38",
@@ -60,10 +60,12 @@
     "@types/yargs": "^17.0.33",
     "eslint": "^9.13.0",
     "prettier": "^3.3.3",
+    "smithers-orchestrator": "0.29.0",
     "tsup": "^8.3.0",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.12.0",
-    "vitest": "^2.1.0"
+    "vitest": "^2.1.0",
+    "zod": "^4.4.3"
   }
 }

@@ -1,0 +1,23 @@
+lockfileVersion: 1
+policies:
+  smithers:
+    key_strategy: workflow_state
+    tiers:
+      economy: economy:economy-model
+      strong: strong:strong-model
+    routes: {}
+    default_tier: strong
+    tool_use_tier: strong
+    tool_safe_tiers:
+      - strong
+    adequacy:
+      enabled: true
+      escalation_tier: strong
+      escalation_threshold: 1
+      explore_enabled: true
+      explore_tier: economy
+      explore_interval: 1
+      explore_threshold: 1
+      min_semantic_successes_for_lock: 1
+      explore_opening: true
+      min_semantic_successes_for_opening: 1
