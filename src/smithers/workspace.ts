@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -63,7 +63,8 @@ export async function prepareSmithersWorkspace(
   );
   let policyRaw = await readFile(sourcePolicy, 'utf8');
 
-  await mkdir(directory, { recursive: true });
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await chmod(directory, 0o700);
   const configPath = path.join(directory, 'bitrouter.yaml');
   const policyPath = path.join(directory, 'policy-lock.yaml');
   const databasePath = path.join(directory, 'bitrouter.db');
@@ -103,8 +104,13 @@ export async function prepareSmithersWorkspace(
     policyRaw = stringify(policy, { lineWidth: 0 });
   }
 
-  await writeFile(configPath, stringify(config, { lineWidth: 0 }), 'utf8');
-  await writeFile(policyPath, policyRaw, 'utf8');
+  await writeFile(configPath, stringify(config, { lineWidth: 0 }), {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
+  await chmod(configPath, 0o600);
+  await writeFile(policyPath, policyRaw, { encoding: 'utf8', mode: 0o600 });
+  await chmod(policyPath, 0o600);
   return {
     directory,
     configPath,

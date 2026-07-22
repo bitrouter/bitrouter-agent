@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parse } from 'yaml';
@@ -117,4 +117,30 @@ describe('prepareSmithersWorkspace', () => {
     );
     expect(Buffer.byteLength(config.server.control_socket)).toBeLessThan(96);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'protects copied provider credentials and policy artifacts from other users',
+    async () => {
+      const root = await mkdtemp(path.join(tmpdir(), 'smithers-workspace-'));
+      const sourceConfig = path.join(root, 'bitrouter.yaml');
+      await writeFile(
+        sourceConfig,
+        'server: {}\npolicy: {}\nproviders:\n  openai:\n    api_key: secret\n',
+      );
+      await writeFile(
+        path.join(root, 'policy-lock.yaml'),
+        'lockfileVersion: 1\npolicies: {}\n',
+      );
+
+      const workspace = await prepareSmithersWorkspace({
+        sourceConfig,
+        directory: path.join(root, 'run', 'baseline'),
+        port: 4570,
+      });
+
+      expect((await stat(workspace.directory)).mode & 0o777).toBe(0o700);
+      expect((await stat(workspace.configPath)).mode & 0o777).toBe(0o600);
+      expect((await stat(workspace.policyPath)).mode & 0o777).toBe(0o600);
+    },
+  );
 });
