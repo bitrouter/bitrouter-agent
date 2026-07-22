@@ -10,6 +10,7 @@ export default defineConfig({
     bin: 'bin.ts',
     'pi/extension': 'src/pi/extension.ts',
     'pi/launch': 'src/pi/launch.ts',
+    smithers: 'src/smithers/agent.ts',
   },
   format: ['esm'],
   target: 'node22',
@@ -19,4 +20,5 @@ export default defineConfig({
   splitting: false,
   skipNodeModulesBundle: true,
   shims: false,
+  dts: true,
 });

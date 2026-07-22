@@ -7,6 +7,12 @@
     "bitrouter-agent": "dist/bin.js",
     "bitrouter": "dist/pi/launch.js"
   },
+  "exports": {
+    "./smithers": {
+      "types": "./dist/smithers.d.ts",
+      "import": "./dist/smithers.js"
+    }
+  },
   "files": [
     "dist",
     "skills",
@@ -38,6 +44,8 @@
     "sync-registry": "tsx scripts/sync-registry.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.5",
+    "@smithers-orchestrator/agents": "^0.29.0",
     "@earendil-works/pi-coding-agent": "^0.80.0",
     "fast-glob": "^3.3.3",
     "semver": "^7.6.0",
