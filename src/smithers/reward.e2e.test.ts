@@ -1,5 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { access, mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import {
+  access,
+  mkdtemp,
+  mkdir,
+  readFile,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -87,6 +94,7 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
       costReduction: 0.9,
       criticalRegressions: [],
     });
+    const runRoot = path.join(root, 'artifacts', 'smithers-optimization');
     const candidate = await readFile(result.artifacts[0], 'utf8');
     expect(candidate).toContain('explore_enabled: false');
     expect(candidate).toContain(': economy\n');
@@ -100,16 +108,32 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
       access(path.join(source, 'source-must-not-be-used.db')),
     ).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(
+      access(path.join(runRoot, 'baseline', '.smithers', 'executions')),
+    ).resolves.toBeUndefined();
+    await expect(
       access(
         path.join(
-          root,
-          'artifacts',
-          'smithers-optimization',
+          runRoot,
           'baseline',
-          '.smithers',
-          'executions',
+          'baseline-evidence',
+          'run-artifact.json',
         ),
       ),
     ).resolves.toBeUndefined();
+    await expect(
+      access(
+        path.join(runRoot, 'holdout', 'holdout-evidence', 'run-artifact.json'),
+      ),
+    ).resolves.toBeUndefined();
+    if (process.platform !== 'win32') {
+      expect((await stat(runRoot)).mode & 0o777).toBe(0o700);
+      for (const artifact of result.artifacts) {
+        expect((await stat(artifact)).mode & 0o777).toBe(0o600);
+      }
+      expect(
+        (await stat(path.join(runRoot, 'baseline', 'baseline-outcomes.jsonl')))
+          .mode & 0o777,
+      ).toBe(0o600);
+    }
   }, 120_000);
 });

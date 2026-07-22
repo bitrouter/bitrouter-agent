@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   evaluateCandidate,
@@ -58,12 +58,17 @@ export interface SmithersOptimizeResult {
   report: SmithersOptimizationReport;
 }
 
-interface PhaseResult {
+export interface PhaseEvidence {
   report: SmithersEvalReport;
-  usageJsonl: string;
   tracesPath: string;
   decisionsPath: string;
   usagePath: string;
+}
+
+interface PhaseResult extends PhaseEvidence {
+  usageJsonl: string;
+  outcomesPath: string;
+  evidenceBundlePath: string;
 }
 
 function object(value: unknown, name: string): Record<string, unknown> {
@@ -157,6 +162,11 @@ async function checked(
     );
   }
   return result;
+}
+
+async function writePrivateFile(file: string, contents: string): Promise<void> {
+  await writeFile(file, contents, { encoding: 'utf8', mode: 0o600 });
+  await chmod(file, 0o600);
 }
 
 async function waitForDaemon(baseUrl: string): Promise<void> {
@@ -286,7 +296,56 @@ async function runPhase(
   }
   const report = parseSmithersReport(await readFile(reportPath, 'utf8'));
   const usageJsonl = await exportUsage(config, workspace, usagePath, startedAt);
-  return { report, usageJsonl, tracesPath, decisionsPath, usagePath };
+  const phaseEvidence = { report, tracesPath, decisionsPath, usagePath };
+  const evidence = await validatePhaseEvidence(
+    config,
+    workspace,
+    phaseEvidence,
+    runLabel,
+  );
+  return { ...phaseEvidence, ...evidence, usageJsonl };
+}
+
+export async function validatePhaseEvidence(
+  config: Pick<
+    SmithersOptimizeConfig,
+    'bitrouterBin' | 'processTimeoutMs' | 'suite'
+  >,
+  workspace: Pick<SmithersWorkspace, 'directory'>,
+  phase: PhaseEvidence,
+  runLabel: string,
+): Promise<{ outcomesPath: string; evidenceBundlePath: string }> {
+  const outcomesPath = path.join(
+    workspace.directory,
+    `${runLabel}-outcomes.jsonl`,
+  );
+  const evidenceBundlePath = path.join(
+    workspace.directory,
+    `${runLabel}-evidence`,
+  );
+  await writePrivateFile(outcomesPath, outcomesJsonl(phase.report));
+  await checked(
+    `BitRouter ${runLabel} evidence validation`,
+    config.bitrouterBin,
+    [
+      'workflow-state',
+      'bundle',
+      '--run-label',
+      `${config.suite}:${runLabel}`,
+      '--traces',
+      phase.tracesPath,
+      '--cloud-usage',
+      phase.usagePath,
+      '--outcomes',
+      outcomesPath,
+      '--policy-decisions',
+      phase.decisionsPath,
+      '--output-dir',
+      evidenceBundlePath,
+    ],
+    { timeoutMs: config.processTimeoutMs ?? 120_000 },
+  );
+  return { outcomesPath, evidenceBundlePath };
 }
 
 async function applyTrainingReward(
@@ -295,11 +354,6 @@ async function applyTrainingReward(
   phase: PhaseResult,
   episode: number,
 ): Promise<void> {
-  const outcomesPath = path.join(
-    workspace.directory,
-    `training-${String(episode).padStart(3, '0')}-outcomes.jsonl`,
-  );
-  await writeFile(outcomesPath, outcomesJsonl(phase.report), 'utf8');
   await checked(
     `BitRouter reward feedback episode ${episode}`,
     config.bitrouterBin,
@@ -313,7 +367,7 @@ async function applyTrainingReward(
       '--cloud-usage',
       phase.usagePath,
       '--outcomes',
-      outcomesPath,
+      phase.outcomesPath,
       '--policy-decisions',
       phase.decisionsPath,
     ],
@@ -360,7 +414,7 @@ async function exportCandidate(
 async function createRunRoot(runRoot: string): Promise<void> {
   await mkdir(path.dirname(runRoot), { recursive: true });
   try {
-    await mkdir(runRoot);
+    await mkdir(runRoot, { mode: 0o700 });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
       throw new Error(
@@ -489,7 +543,7 @@ export async function runSmithersOptimization(
     },
   };
   const reportPath = path.join(runRoot, 'optimization-report.json');
-  await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  await writePrivateFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   return {
     accepted: evaluation.accepted,
     artifacts: [candidatePath, reportPath],

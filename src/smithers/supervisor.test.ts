@@ -1,4 +1,4 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import {
   assertComparableEvaluationSet,
   runSmithersOptimization,
   selectExplorationTarget,
+  validatePhaseEvidence,
 } from './supervisor';
 import type { SmithersEvalReport } from './report';
 
@@ -110,8 +111,57 @@ describe('run directory admission', () => {
       smithersBin: 'smithers',
     };
     await expect(runSmithersOptimization(config)).rejects.toThrow(/ENOENT/);
+    if (process.platform !== 'win32') {
+      expect(
+        (await stat(path.join(outDir, 'smithers-optimization'))).mode & 0o777,
+      ).toBe(0o700);
+    }
     await expect(runSmithersOptimization(config)).rejects.toThrow(
       'refusing to reuse existing Smithers optimization run directory',
     );
+  });
+});
+
+describe('phase evidence validation', () => {
+  it('fails closed when the BitRouter integrity validator rejects missing usage', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'smithers-evidence-'));
+    const bitrouterBin = path.join(directory, 'fake-bitrouter');
+    await writeFile(
+      bitrouterBin,
+      [
+        '#!/usr/bin/env node',
+        'const fs = require("node:fs");',
+        'const index = process.argv.indexOf("--cloud-usage");',
+        'const usage = fs.readFileSync(process.argv[index + 1], "utf8");',
+        'if (!usage.trim()) {',
+        '  console.error("benchmark integrity: trace/usage request ids differ");',
+        '  process.exit(2);',
+        '}',
+      ].join('\n'),
+      { mode: 0o700 },
+    );
+    const tracesPath = path.join(directory, 'traces.jsonl');
+    const decisionsPath = path.join(directory, 'decisions.jsonl');
+    const usagePath = path.join(directory, 'usage.jsonl');
+    await writeFile(tracesPath, '{"request_id":"req-1"}\n');
+    await writeFile(decisionsPath, '{"request_id":"req-1"}\n');
+    await writeFile(usagePath, '');
+
+    await expect(
+      validatePhaseEvidence(
+        {
+          bitrouterBin,
+          suite: 'suite',
+        },
+        { directory },
+        {
+          report: report([{ id: 'a', passed: true }]),
+          tracesPath,
+          decisionsPath,
+          usagePath,
+        },
+        'holdout',
+      ),
+    ).rejects.toThrow('benchmark integrity: trace/usage request ids differ');
   });
 });

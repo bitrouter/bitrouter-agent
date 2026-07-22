@@ -32,7 +32,9 @@ The default acceptance gates are:
 - absolute pass-rate loss is at most 5 percentage points;
 - no new critical case fails;
 - cost per successful workflow falls by at least 20%;
-- all metering rows have known provider-reported or reconciled charges; and
+- every phase passes BitRouter's strict trace ↔ usage ↔ policy-decision ↔
+  terminal-outcome integrity join, and all usage has authoritative charge
+  evidence;
 - two independent `policy evolve --output … --freeze` calls produce identical
   bytes.
 
@@ -89,11 +91,18 @@ the most frequent unpinned static baseline key, with a lexical tie-break.
 
 The result directory contains isolated baseline/training/holdout configs,
 databases, Smithers reports, traces, routing decisions, metering usage, reward
-JSONL, two candidate exports, and:
+JSONL, a strict BitRouter evidence bundle for every phase, two candidate
+exports, and:
 
 - `policy-candidate.yaml` — frozen, deterministic deployment candidate;
 - `optimization-report.json` — quality, critical-case, cost, target-key, digest,
   and acceptance evidence.
+
+On POSIX systems, the run/workspace directories are private (`0700`), copied
+configs and policy artifacts are `0600`, and supervised Smithers/BitRouter
+processes inherit a `0077` file-creation mask. Process timeouts terminate the
+whole supervised process group and escalate to a forced kill after a bounded
+grace period.
 
 ## Production interpretation
 
