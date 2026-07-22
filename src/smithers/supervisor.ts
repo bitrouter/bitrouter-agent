@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   evaluateCandidate,
@@ -357,14 +357,17 @@ async function exportCandidate(
   return { raw: await readFile(output, 'utf8'), routerDigest };
 }
 
-async function assertRunRootAbsent(runRoot: string): Promise<void> {
+async function createRunRoot(runRoot: string): Promise<void> {
+  await mkdir(path.dirname(runRoot), { recursive: true });
   try {
-    await stat(runRoot);
-    throw new Error(
-      `refusing to reuse existing Smithers optimization run directory: ${runRoot}`,
-    );
+    await mkdir(runRoot);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new Error(
+        `refusing to reuse existing Smithers optimization run directory: ${runRoot}`,
+      );
+    }
+    throw error;
   }
 }
 
@@ -387,8 +390,7 @@ export async function runSmithersOptimization(
     path.resolve(config.outDir),
     'smithers-optimization',
   );
-  await assertRunRootAbsent(runRoot);
-  await mkdir(runRoot, { recursive: true });
+  await createRunRoot(runRoot);
 
   const baselineWorkspace = await prepareSmithersWorkspace({
     sourceConfig: config.bitrouterConfig,

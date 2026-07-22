@@ -1,6 +1,10 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   assertComparableEvaluationSet,
+  runSmithersOptimization,
   selectExplorationTarget,
 } from './supervisor';
 import type { SmithersEvalReport } from './report';
@@ -89,6 +93,25 @@ describe('assertComparableEvaluationSet', () => {
     const one = report([{ id: 'a', passed: true }]);
     expect(() => assertComparableEvaluationSet(one, one, 20, 30)).toThrow(
       'between 20 and 30 cases',
+    );
+  });
+});
+
+describe('run directory admission', () => {
+  it('atomically refuses to reuse an experiment directory after a failed run', async () => {
+    const outDir = await mkdtemp(path.join(tmpdir(), 'smithers-supervisor-'));
+    const config = {
+      workflow: '/missing/workflow.tsx',
+      evaluationCases: '/missing/cases.jsonl',
+      suite: 'suite',
+      outDir,
+      bitrouterConfig: '/missing/bitrouter.yaml',
+      bitrouterBin: 'bitrouter',
+      smithersBin: 'smithers',
+    };
+    await expect(runSmithersOptimization(config)).rejects.toThrow(/ENOENT/);
+    await expect(runSmithersOptimization(config)).rejects.toThrow(
+      'refusing to reuse existing Smithers optimization run directory',
     );
   });
 });
