@@ -7,7 +7,11 @@ describe('buildBitRouterSmithersHeaders', () => {
       buildBitRouterSmithersHeaders(
         { workflowId: 'release-review' },
         { runId: 'run-1', nodeId: 'analyze', iteration: 2, attempt: 3 },
-        { benchmarkRunId: 'opt-1', phase: 'training', explorationTarget: 'key-1' },
+        {
+          benchmarkRunId: 'opt-1',
+          phase: 'training',
+          explorationTarget: 'key-1',
+        },
       ),
     ).toEqual({
       'x-bitrouter-agent-session-id': 'run-1:analyze:2:3',

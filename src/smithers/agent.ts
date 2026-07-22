@@ -112,9 +112,7 @@ export function createBitRouterSmithersAgent(
         ...options.agentOptions,
         model: provider.chat(options.model),
       } as ConstructorParameters<typeof OpenAIAgent>[0]);
-      return agent.generate(
-        args as Parameters<(typeof agent)['generate']>[0],
-      );
+      return agent.generate(args as Parameters<(typeof agent)['generate']>[0]);
     },
   };
 }
