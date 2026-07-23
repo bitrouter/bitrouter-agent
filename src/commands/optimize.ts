@@ -23,6 +23,15 @@ export const optimizeCommand: Command = {
       describe: 'Smithers training cases (defaults to --smithers-cases)',
       type: 'string',
     },
+    'smithers-private-data': {
+      describe: 'Private hidden-grader dataset directory (copied read-only)',
+      type: 'string',
+    },
+    'smithers-provenance-path': {
+      array: true,
+      describe: 'Additional source or harness path to hash in the manifest',
+      type: 'string',
+    },
     'smithers-suite': {
       describe: 'Stable Smithers suite id',
       type: 'string',
@@ -43,6 +52,38 @@ export const optimizeCommand: Command = {
     'bitrouter-bin': {
       describe: 'PR #717-compatible BitRouter executable',
       type: 'string',
+    },
+    'strong-route': {
+      describe: 'Exact provider:model route used for the strong tier',
+      type: 'string',
+    },
+    'economy-route': {
+      describe: 'Exact provider:model route used for the economy tier',
+      type: 'string',
+    },
+    'strong-input-usd-per-million': {
+      describe: 'Strong uncached-input normalization rate in USD/M tokens',
+      type: 'number',
+    },
+    'strong-cache-read-usd-per-million': {
+      describe: 'Strong cache-read normalization rate in USD/M tokens',
+      type: 'number',
+    },
+    'strong-cache-write-usd-per-million': {
+      describe: 'Strong cache-write normalization rate in USD/M tokens',
+      type: 'number',
+    },
+    'strong-output-usd-per-million': {
+      describe: 'Strong output/reasoning normalization rate in USD/M tokens',
+      type: 'number',
+    },
+    'max-cloud-debit-usd': {
+      describe: 'Maximum request-scoped BitRouter Cloud debit',
+      type: 'number',
+    },
+    'max-cloud-case-usd': {
+      describe: 'Conservative Cloud admission bound for the next case',
+      type: 'number',
     },
     'request-key': {
       describe:

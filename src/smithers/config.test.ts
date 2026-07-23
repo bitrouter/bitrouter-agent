@@ -63,6 +63,94 @@ describe('resolveSmithersOptimizeConfig', () => {
     ).toThrow('--smithers-cases');
   });
 
+  it('resolves the real 4/3/4 MVP cost, privacy, provenance, and budget contract', () => {
+    expect(
+      resolveSmithersOptimizeConfig(
+        {
+          'smithers-workflow': 'examples/workflow.tsx',
+          'smithers-cases': 'prepared/evaluation.cases.jsonl',
+          'smithers-training-cases': 'prepared/training.cases.jsonl',
+          'smithers-private-data': 'prepared/private',
+          'smithers-provenance-path': [
+            'examples/workflow.tsx',
+            '/src/smithers/examples/swe-evo/harness/score_instance.py',
+          ],
+          'bitrouter-config': 'examples/bitrouter.yaml',
+          'strong-route': 'openai-codex:gpt-5.6-sol',
+          'economy-route': 'bitrouter:moonshotai/kimi-k2.7-code',
+          'strong-input-usd-per-million': 5,
+          'strong-cache-read-usd-per-million': 0.5,
+          'strong-cache-write-usd-per-million': 5,
+          'strong-output-usd-per-million': 30,
+          'max-cloud-debit-usd': 5,
+          'max-cloud-case-usd': 1,
+          'min-evaluation-cases': 4,
+          'max-evaluation-cases': 4,
+          'max-quality-drop': 0,
+        } as unknown as Arguments,
+        base,
+      ),
+    ).toMatchObject({
+      privateDataSource: '/workspace/prepared/private',
+      provenancePaths: [
+        '/workspace/examples/workflow.tsx',
+        '/src/smithers/examples/swe-evo/harness/score_instance.py',
+      ],
+      cloudBudgetMicroUsd: 5_000_000,
+      cloudCaseBoundMicroUsd: 1_000_000,
+      minEvaluationCases: 4,
+      maxEvaluationCases: 4,
+      thresholds: { maxQualityDrop: 0, minCostReduction: 0.2 },
+      costPolicy: {
+        strong: {
+          route: 'openai-codex:gpt-5.6-sol',
+          providerId: 'openai-codex',
+          modelId: 'gpt-5.6-sol',
+          rates: {
+            uncachedInput: 5,
+            cacheRead: 0.5,
+            cacheWrite: 5,
+            output: 30,
+          },
+        },
+        economy: {
+          route: 'bitrouter:moonshotai/kimi-k2.7-code',
+          providerId: 'bitrouter',
+          modelId: 'moonshotai/kimi-k2.7-code',
+        },
+      },
+    });
+  });
+
+  it('rejects invalid route and budget/rate numbers', () => {
+    const required = {
+      'smithers-workflow': 'workflow.tsx',
+      'smithers-cases': 'cases.jsonl',
+      'bitrouter-config': 'bitrouter.yaml',
+    };
+    expect(() =>
+      resolveSmithersOptimizeConfig(
+        { ...required, 'strong-route': 'missing-provider' } as unknown as Arguments,
+        base,
+      ),
+    ).toThrow('--strong-route must be provider:model');
+    expect(() =>
+      resolveSmithersOptimizeConfig(
+        { ...required, 'max-cloud-debit-usd': -1 } as unknown as Arguments,
+        base,
+      ),
+    ).toThrow('--max-cloud-debit-usd must be non-negative');
+    expect(() =>
+      resolveSmithersOptimizeConfig(
+        {
+          ...required,
+          'strong-output-usd-per-million': Number.POSITIVE_INFINITY,
+        } as unknown as Arguments,
+        base,
+      ),
+    ).toThrow('--strong-output-usd-per-million must be non-negative');
+  });
+
   it.each([
     ['smithers-suite', 'release'],
     ['smithers-bin', 'smithers'],
@@ -76,6 +164,16 @@ describe('resolveSmithersOptimizeConfig', () => {
     ['max-quality-drop', 0.05],
     ['min-cost-reduction', 0.2],
     ['process-timeout-ms', 1000],
+    ['smithers-private-data', 'private'],
+    ['smithers-provenance-path', ['workflow.tsx']],
+    ['strong-route', 'openai-codex:gpt-5.6-sol'],
+    ['economy-route', 'bitrouter:moonshotai/kimi-k2.7-code'],
+    ['strong-input-usd-per-million', 5],
+    ['strong-cache-read-usd-per-million', 0.5],
+    ['strong-cache-write-usd-per-million', 5],
+    ['strong-output-usd-per-million', 30],
+    ['max-cloud-debit-usd', 5],
+    ['max-cloud-case-usd', 1],
   ])('treats --%s as a Smithers-mode request', (flag, value) => {
     expect(() =>
       resolveSmithersOptimizeConfig(

@@ -9,6 +9,7 @@ import {
   type SmithersPhaseMetrics,
 } from './metrics';
 import {
+  DEFAULT_SMITHERS_COST_POLICY,
   selectCostWeightedExplorationTarget,
   type SmithersCostPolicy,
 } from './cost';
@@ -38,26 +39,11 @@ export interface SmithersOptimizeConfig {
   processTimeoutMs?: number;
   thresholds?: Partial<CandidateThresholds>;
   costPolicy?: SmithersCostPolicy;
+  privateDataSource?: string;
+  provenancePaths?: string[];
+  cloudBudgetMicroUsd?: number;
+  cloudCaseBoundMicroUsd?: number;
 }
-
-export const DEFAULT_SMITHERS_COST_POLICY: SmithersCostPolicy = {
-  strong: {
-    route: 'openai-codex:gpt-5.6-sol',
-    providerId: 'openai-codex',
-    modelId: 'gpt-5.6-sol',
-    rates: {
-      uncachedInput: 5,
-      cacheRead: 0.5,
-      cacheWrite: 5,
-      output: 30,
-    },
-  },
-  economy: {
-    route: 'bitrouter:moonshotai/kimi-k2.7-code',
-    providerId: 'bitrouter',
-    modelId: 'moonshotai/kimi-k2.7-code',
-  },
-};
 
 export interface SmithersOptimizationReport {
   schemaVersion: 1;

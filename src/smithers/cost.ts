@@ -17,6 +17,25 @@ export interface SmithersCostPolicy {
   };
 }
 
+export const DEFAULT_SMITHERS_COST_POLICY: SmithersCostPolicy = {
+  strong: {
+    route: 'openai-codex:gpt-5.6-sol',
+    providerId: 'openai-codex',
+    modelId: 'gpt-5.6-sol',
+    rates: {
+      uncachedInput: 5,
+      cacheRead: 0.5,
+      cacheWrite: 5,
+      output: 30,
+    },
+  },
+  economy: {
+    route: 'bitrouter:moonshotai/kimi-k2.7-code',
+    providerId: 'bitrouter',
+    modelId: 'moonshotai/kimi-k2.7-code',
+  },
+};
+
 export interface SmithersTokenBuckets {
   uncachedInput: number;
   cacheRead: number;
