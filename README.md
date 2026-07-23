@@ -83,7 +83,10 @@ npx @bitrouter/agent optimize \
 
 See [Smithers reward-supervised policy optimization](docs/smithers-reward-optimizer.md)
 for the policy prerequisites, acceptance contract, artifacts, and production
-limitations.
+limitations. The first real SWE-EVO run is documented in
+[the 2026-07-23 experiment report](docs/experiments/2026-07-23-smithers-swe-evo-gpt56-kimi-k27.md):
+the reward/freeze mechanism worked, but the candidate was correctly rejected
+after a 3/4 holdout and a 27.6% cost-per-success regression.
 
 ### Targets
 

@@ -87,7 +87,8 @@ bitrouter-agent optimize \
 
 `--smithers-training-cases` defaults to the fixed evaluation set. Provide
 `--request-key` to choose an exact policy key; otherwise the supervisor selects
-the most frequent unpinned static baseline key, with a lexical tie-break.
+the eligible, unpinned, non-opening/non-finalization baseline key with the
+greatest normalized spend, with a lexical tie-break.
 
 The result directory contains isolated baseline/training/holdout configs,
 databases, Smithers reports, traces, routing decisions, metering usage, reward
@@ -96,13 +97,22 @@ exports, and:
 
 - `policy-candidate.yaml` — frozen, deterministic deployment candidate;
 - `optimization-report.json` — quality, critical-case, cost, target-key, digest,
-  and acceptance evidence.
+  and acceptance evidence;
+- `optimization-report.md` — a human-readable rendering of the same result;
+- `experiment-manifest.json` — input, source, command, Git, and Docker-image
+  provenance.
 
 On POSIX systems, the run/workspace directories are private (`0700`), copied
 configs and policy artifacts are `0600`, and supervised Smithers/BitRouter
 processes inherit a `0077` file-creation mask. Process timeouts terminate the
 whole supervised process group and escalate to a forced kill after a bounded
 grace period.
+
+The final credential scan covers generated configs, reports, traces, routing
+decisions, usage, and evidence. It excludes the phase `public` and `private`
+benchmark worktrees: those directories are frozen inputs/temporary repository
+checkouts rather than publishable artifacts, and ordinary third-party source
+fields such as `secret` would otherwise create false positives.
 
 ## Production interpretation
 
@@ -113,3 +123,10 @@ prompts, use provider-reported or reconciled billing, pin model/provider
 versions, and repeat the experiment before promoting the candidate through
 normal review. Optimize one request key at a time so the reward remains
 attributable.
+
+The first real GPT-5.6/Kimi SWE-EVO experiment is retained as a rejected run in
+[the experiment report](experiments/2026-07-23-smithers-swe-evo-gpt56-kimi-k27.md).
+It demonstrated that terminal success alone can lock a route that later causes
+a longer tool loop on holdout. A production follow-up should make successful
+terminal reward necessary but not sufficient: add a trajectory cost/step bound
+and negative semantic feedback for step-limit or missing-final-object failures.
