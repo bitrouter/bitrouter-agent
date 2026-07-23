@@ -85,8 +85,11 @@ See [Smithers reward-supervised policy optimization](docs/smithers-reward-optimi
 for the policy prerequisites, acceptance contract, artifacts, and production
 limitations. The first real SWE-EVO run is documented in
 [the 2026-07-23 experiment report](docs/experiments/2026-07-23-smithers-swe-evo-gpt56-kimi-k27.md):
-the reward/freeze mechanism worked, but the candidate was correctly rejected
-after a 3/4 holdout and a 27.6% cost-per-success regression.
+reward attribution, persistence, and deterministic export worked, but the
+candidate was rejected after a 3/4 holdout and a 27.6% cost-per-success
+regression. A post-run audit also found that v7 had disabled exploration without
+fully disabling holdout learning; the branch now fixes that contract for the
+next untouched experiment.
 
 ### Targets
 

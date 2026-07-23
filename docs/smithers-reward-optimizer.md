@@ -35,8 +35,11 @@ The default acceptance gates are:
 - every phase passes BitRouter's strict trace ↔ usage ↔ policy-decision ↔
   terminal-outcome integrity join, and all usage has authoritative charge
   evidence;
+- Cloud debit stays within budget, and the account wallet delta is at least the
+  authoritative request-scoped debit (any excess remains unattributed);
 - two independent `policy evolve --output … --freeze` calls produce identical
-  bytes.
+  bytes; the frozen policy disables both exploration and the adequacy learner,
+  while retaining its explicit process-local session downgrade guard.
 
 The CLI exits with code `2` when a valid experiment produces a rejected
 candidate. Evidence and the candidate remain available for diagnosis; the
@@ -100,7 +103,8 @@ exports, and:
   and acceptance evidence;
 - `optimization-report.md` — a human-readable rendering of the same result;
 - `experiment-manifest.json` — input, source, command, Git, and Docker-image
-  provenance.
+  provenance, including executable SHA-256 and detectable executable-source Git
+  commit/dirty state.
 
 On POSIX systems, the run/workspace directories are private (`0700`), copied
 configs and policy artifacts are `0600`, and supervised Smithers/BitRouter
@@ -127,6 +131,9 @@ attributable.
 The first real GPT-5.6/Kimi SWE-EVO experiment is retained as a rejected run in
 [the experiment report](experiments/2026-07-23-smithers-swe-evo-gpt56-kimi-k27.md).
 It demonstrated that terminal success alone can lock a route that later causes
-a longer tool loop on holdout. A production follow-up should make successful
-terminal reward necessary but not sufficient: add a trajectory cost/step bound
-and negative semantic feedback for step-limit or missing-final-object failures.
+a longer tool loop on holdout. The branch now freezes the learner off and adds a
+process-local downgrade-count guard, but those post-run fixes are not evidence
+for the retained v7 result. A production follow-up must use a new untouched
+holdout, make successful terminal reward necessary but not sufficient, add a
+trajectory cost/step bound, and send negative semantic feedback for step-limit
+or missing-final-object failures.

@@ -8,12 +8,18 @@ Result: **REJECTED**
 
 ## Executive result
 
-The MVP validated the mechanism but rejected the learned policy.
-`bitrouter-agent` supervised real Smithers terminal rewards, the PR #717 policy
-router learned an economy lock from three successful training tasks, and two
-independent exports produced the same frozen YAML bytes. The paired holdout then
-found a real regression: one of four cases exhausted the 40-step agent loop and
-failed to produce the required final JSON object.
+The MVP validated reward attribution, persistence, and deterministic export but
+rejected the learned policy. `bitrouter-agent` supervised real Smithers terminal
+rewards, the PR #717 policy router learned an economy lock from three successful
+training tasks, and two independent exports produced the same YAML bytes. The
+paired holdout then found a real regression: one of four cases exhausted the
+40-step agent loop and failed to produce the required final JSON object.
+
+A post-run audit also found that this v7 YAML disabled exploration but retained
+`adequacy.enabled: true`, so request-level learning could still mutate routing
+during holdout. That invalidates the original “holdout learning disabled” claim,
+but it cannot rescue the candidate: the measured candidate already failed both
+quality and cost-per-success gates and remains rejected.
 
 The candidate therefore failed both acceptance gates:
 
@@ -34,7 +40,7 @@ not inferred from model price ratios alone.
 | Economy route | `bitrouter:moonshotai/kimi-k2.7-code` |
 | Smithers | `0.29.0`, commit `43df9edd4f44c5fc5442bf91f53ddb83ce8c3002` |
 | bitrouter-agent | commit `a4521b3120d9dcb6b52d2be5ee67e1a441c50c2b` |
-| BitRouter | `1.0.0-alpha.27`, PR #717-based experiment branch |
+| BitRouter | `1.0.0-alpha.27`, PR #717-based branch; exact source commit and executable hash missing from the v7 manifest |
 | Evaluation / training | 4 paired holdout cases / 3 disjoint training cases |
 | Training episodes | 1, with reward applied after each case |
 | Quality threshold | no lost holdout cases |
@@ -80,7 +86,8 @@ and `locked=true`. All three training tasks eventually contributed distinct
 semantic-success evidence.
 
 The frozen YAML contains one learned route to `economy` and has
-`explore_enabled: false`. Two exports were byte-identical:
+`explore_enabled: false`, but it still had `adequacy.enabled: true`. Two exports
+were byte-identical:
 
 ```text
 SHA-256 93b820dce84b334f7bd03a202cef192c8d164cbad09b86bb8838111325bf390b
@@ -128,7 +135,7 @@ holdout provider request recorded a transport error in this run.
 | Independent semantic rewards | pass | three distinct task IDs; threshold was two |
 | Learned target lock | pass | persisted ledger and restarted-daemon decisions |
 | Deterministic YAML | pass | two identical files and hash above |
-| Holdout learning disabled | pass | frozen config has `explore_enabled: false` |
+| Holdout learning disabled | **fail** | exploration was off, but `adequacy.enabled` remained true |
 | Holdout quality | **fail** | 3/4; required 4/4 |
 | Cost per success | **fail** | -27.60% savings; required at least +20% |
 | Baseline evidence joins | pass | 58/58 trace-cost and 58/58 trace-reward |
@@ -137,8 +144,9 @@ holdout provider request recorded a transport error in this run.
 | Settlement completeness | pass | zero unknown charges in every evidence bundle |
 | Cloud budget | pass | $0.644965 total training+holdout debit; no overshoot |
 | Wallet reconciliation | **mismatch** | $0.920739 balance delta vs $0.644965 scoped receipts |
-| Source immutability | pass | both pinned worktrees clean at recorded commits |
-| Docker/source provenance | pass | seven image digests and input hashes recorded |
+| Agent/Smithers source immutability | pass | both pinned worktrees clean at recorded commits |
+| BitRouter source provenance | **fail** | version/path recorded; source commit and executable SHA-256 absent |
+| Docker/input provenance | pass | seven image digests and input hashes recorded |
 | Artifact secret scan | pass | 83 generated text artifacts scanned after excluding benchmark worktrees |
 
 The account-level wallet difference was 275,774 micro-USD. The experiment
@@ -153,6 +161,20 @@ to exclude the phase `public` and `private` benchmark worktrees while continuing
 to scan generated configs, traces, decisions, usage, evidence, and reports. The
 corrected scan passed on the existing run; it did not suppress or whitelist a
 credential value.
+
+### Post-run audit corrections
+
+The implementation branch now makes future frozen policies set both
+`adequacy.enabled: false` and `explore_enabled: false`, and the agent rejects a
+candidate that does not. It also retains a process-local maximum of three
+downgraded requests per tracked session; that in-memory LRU allowance resets on
+daemon restart or eviction and is not a persistent lifetime quota. Finally,
+future manifests hash each resolved executable and record its exact Git
+commit/dirty state when the binary is inside a Git checkout.
+
+These are post-run fixes. They do not retroactively validate v7, and tuning the
+guard from this failed case means the same four cases are no longer an untouched
+holdout for the next policy claim.
 
 ## Why this was not 90% cheaper
 
@@ -174,18 +196,20 @@ normalized total cost was 4.30% lower, but normalized cost per success was
 
 ## MVP decision and next iteration
 
-The current system is sufficient for an honest MVP experiment: it can execute
-real workflows, supervise terminal rewards, persist learning, freeze a
-deterministic policy, and reject a bad candidate on an untouched paired
-holdout. It is not yet sufficient to produce a generally useful Smithers cost
-policy from three training cases.
+The current branch is sufficient to run the next honest MVP experiment: it can
+execute real workflows, supervise terminal rewards, persist learning, freeze a
+deterministic non-learning policy, and reject bad candidates. This v7 run itself
+does not satisfy the complete frozen-holdout or BitRouter-provenance contract,
+and three training cases are not sufficient to produce a generally useful
+Smithers cost policy.
 
 The next iteration should preserve the same fail-closed evaluation and improve
 the learning signal and route granularity:
 
-1. Make a successful terminal outcome necessary but not sufficient for a
-   positive lock reward. Add an efficiency constraint such as maximum target
-   calls or normalized trajectory cost relative to an all-strong reference.
+1. Validate the new session guard on a new untouched holdout. Make a successful
+   terminal outcome necessary but not sufficient for positive lock reward, with
+   an efficiency constraint such as normalized trajectory cost relative to an
+   all-strong reference.
 2. Treat step-limit/no-final-object outcomes as explicit negative semantic
    reward and pin the responsible key back to strong.
 3. Split repeated recovery states with trajectory features such as consecutive
