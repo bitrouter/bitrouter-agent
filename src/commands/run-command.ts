@@ -93,7 +93,7 @@ export function runOptimizeCommand(argv: Arguments): void {
             : 'smithers-reward-rejected',
         );
         if (!result.accepted) {
-          ui.warn(result.report.evaluation.failures.join('; '));
+          ui.warn(result.report.acceptanceFailures.join('; '));
           process.exitCode = 2;
         }
         return;
