@@ -1,9 +1,16 @@
-import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readFile,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { prepareSmithersWorkspace } from './workspace';
+import { prepareCaseRoot, prepareSmithersWorkspace } from './workspace';
 
 describe('prepareSmithersWorkspace', () => {
   it('isolates config, database, socket and policy without changing sources', async () => {
@@ -57,6 +64,9 @@ describe('prepareSmithersWorkspace', () => {
       policyPath: path.join(directory, 'policy-lock.yaml'),
       databasePath: path.join(directory, 'bitrouter.db'),
       baseUrl: 'http://127.0.0.1:4567/v1',
+      publicRoot: path.join(directory, 'public'),
+      privateRoot: path.join(directory, 'private'),
+      shardsRoot: path.join(directory, 'private', 'case-shards'),
     });
     const config = parse(await readFile(workspace.configPath, 'utf8'));
     expect(config.server.listen).toBe('127.0.0.1:4567');
@@ -72,6 +82,57 @@ describe('prepareSmithersWorkspace', () => {
       parse(await readFile(workspace.policyPath, 'utf8')).policies.smithers
         .adequacy.explore_enabled,
     ).toBe(false);
+  });
+
+  it('copies hidden data only under private and creates one public root per case', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'smithers-workspace-'));
+    const sourceConfig = path.join(root, 'bitrouter.yaml');
+    const privateSource = path.join(root, 'private-source');
+    await writeFile(sourceConfig, 'server: {}\npolicy: {}\n');
+    await writeFile(
+      path.join(root, 'policy-lock.yaml'),
+      'lockfileVersion: 1\npolicies: {}\n',
+    );
+    await mkdir(path.join(privateSource, 'instances'), { recursive: true });
+    await writeFile(
+      path.join(privateSource, 'instances', 'secret.json'),
+      '{"test_patch":"hidden"}\n',
+    );
+
+    const workspace = await prepareSmithersWorkspace({
+      sourceConfig,
+      directory: path.join(root, 'phase'),
+      port: 4571,
+      privateDataSource: privateSource,
+    });
+    const caseRoot = await prepareCaseRoot(
+      workspace,
+      'iterative__dvc_1/2',
+    );
+
+    await expect(
+      readFile(
+        path.join(workspace.privateRoot, 'instances', 'secret.json'),
+        'utf8',
+      ),
+    ).resolves.toContain('hidden');
+    await expect(
+      access(path.join(workspace.publicRoot, 'instances')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(caseRoot).toBe(
+      path.join(workspace.publicRoot, 'iterative__dvc_1_2'),
+    );
+    if (process.platform !== 'win32') {
+      expect((await stat(workspace.publicRoot)).mode & 0o777).toBe(0o700);
+      expect((await stat(workspace.privateRoot)).mode & 0o777).toBe(0o700);
+      expect(
+        (
+          await stat(
+            path.join(workspace.privateRoot, 'instances', 'secret.json'),
+          )
+        ).mode & 0o777,
+      ).toBe(0o600);
+    }
   });
 
   it('uses the default sibling policy and can install an explicit candidate', async () => {
