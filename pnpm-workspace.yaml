@@ -1,0 +1,8 @@
+allowBuilds:
+  '@google/genai': false
+  '@parcel/watcher': false
+  '@smithers-orchestrator/jj-darwin-arm64': true
+  esbuild: true
+  koffi: true
+  msgpackr-extract: false
+  protobufjs: false
