@@ -5,6 +5,7 @@ export interface FrozenCandidateValidation {
   policyName: string;
   requestKey: string;
   lockedTier: 'economy';
+  learnerEnabled: false;
   exploreEnabled: false;
   maxDowngradedRequestsPerSession: number;
   sha256: string;
@@ -49,6 +50,9 @@ export function validateFrozenCandidate(
     policy.adequacy,
     `candidate policy ${policyName} adequacy`,
   );
+  if (adequacy.enabled !== false) {
+    throw new Error('frozen candidate must disable adequacy learning');
+  }
   if (adequacy.explore_enabled !== false) {
     throw new Error('frozen candidate must disable exploration');
   }
@@ -62,6 +66,7 @@ export function validateFrozenCandidate(
     policyName,
     requestKey,
     lockedTier: 'economy',
+    learnerEnabled: false,
     exploreEnabled: false,
     maxDowngradedRequestsPerSession: Number(sessionBudget),
     sha256: createHash('sha256').update(raw).digest('hex'),

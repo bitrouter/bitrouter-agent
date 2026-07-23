@@ -124,6 +124,8 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
     });
     expect(result.report).toMatchObject({
       schemaVersion: 2,
+      accepted: true,
+      acceptanceFailures: [],
       evaluationCases: 4,
       trainingCases: 3,
       explorationTargetSelection: {
@@ -136,15 +138,39 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
       },
       candidatePolicy: {
         lockedTier: 'economy',
+        learnerEnabled: false,
         deterministic: true,
         maxDowngradedRequestsPerSession: 3,
       },
     });
     const runRoot = path.join(root, 'artifacts', 'smithers-optimization');
     const candidate = await readFile(result.artifacts[0], 'utf8');
+    expect(candidate).toMatch(/\n\s+enabled: false\n/);
     expect(candidate).toContain('explore_enabled: false');
     expect(candidate).toContain('max_downgraded_requests_per_session: 3');
     expect(candidate).toContain(': economy\n');
+    const manifest = JSON.parse(
+      await readFile(path.join(runRoot, 'experiment-manifest.json'), 'utf8'),
+    ) as {
+      commands: {
+        bitrouter: {
+          resolvedExecutable: string;
+          sha256: string;
+          sourceGit?: { commit: string; dirty: boolean };
+        };
+      };
+    };
+    expect(manifest.commands.bitrouter.resolvedExecutable).toBe(
+      await import('node:fs/promises').then(({ realpath }) =>
+        realpath(bitrouterBin!),
+      ),
+    );
+    expect(manifest.commands.bitrouter.sha256).toMatch(/^[0-9a-f]{64}$/);
+    if (manifest.commands.bitrouter.sourceGit) {
+      expect(manifest.commands.bitrouter.sourceGit.commit).toMatch(
+        /^[0-9a-f]{40}$/,
+      );
+    }
     expect(await readFile(path.join(source, 'bitrouter.yaml'), 'utf8')).toBe(
       configBefore,
     );

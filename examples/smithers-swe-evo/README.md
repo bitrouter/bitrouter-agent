@@ -29,9 +29,11 @@ Cloud debit stays within the configured budget.
 - Determinism refers to the frozen YAML bytes, not model outputs or benchmark
   outcomes. Four holdout cases validate the mechanism, not broad statistical
   generalization.
-- A frozen route admits at most three downgraded requests per agent session;
-  later matches escalate to strong so one cheap model cannot monopolize a long
-  tool loop.
+- During one daemon lifetime, a frozen route admits at most three downgraded
+  requests per tracked agent session; later matches escalate to strong so one
+  cheap model cannot monopolize a long tool loop. The in-memory LRU allowance
+  resets on daemon restart or session eviction, so it is a bounded safety guard,
+  not a persistent lifetime quota.
 
 ## Reproduce
 

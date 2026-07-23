@@ -9,7 +9,7 @@ const valid = [
   '    routes:',
   '      key-a: economy',
   '    adequacy:',
-  '      enabled: true',
+  '      enabled: false',
   '      explore_enabled: false',
   '      max_downgraded_requests_per_session: 3',
   '',
@@ -21,6 +21,7 @@ describe('validateFrozenCandidate', () => {
       policyName: 'smithers',
       requestKey: 'key-a',
       lockedTier: 'economy',
+      learnerEnabled: false,
       exploreEnabled: false,
       maxDowngradedRequestsPerSession: 3,
       sha256: createHash('sha256').update(valid).digest('hex'),
@@ -31,6 +32,13 @@ describe('validateFrozenCandidate', () => {
   });
 
   it('rejects an exploratory or malformed candidate', () => {
+    expect(() =>
+      validateFrozenCandidate(
+        valid.replace('enabled: false', 'enabled: true'),
+        'smithers',
+        'key-a',
+      ),
+    ).toThrow('frozen candidate must disable adequacy learning');
     expect(() =>
       validateFrozenCandidate(
         valid.replace('explore_enabled: false', 'explore_enabled: true'),

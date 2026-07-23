@@ -67,6 +67,7 @@ describe('Smithers experiment provenance', () => {
       files: 2,
     });
     expect(manifest.commands.tool?.version).toBe('tool 1.2.3');
+    expect(manifest.commands.tool?.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(manifest.gitRepositories.agent?.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(manifest.dockerImages['repo:fixture']?.repoDigests).toEqual([
       'repo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -75,6 +76,51 @@ describe('Smithers experiment provenance', () => {
     await expect(readFile(output, 'utf8')).resolves.not.toContain(
       'access_token',
     );
+  });
+
+  it('records the exact Git source for an executable built inside a repository', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'smithers-tool-source-'));
+    const output = path.join(root, 'manifest.json');
+    const fakeBin = path.join(root, 'tool');
+    await writeFile(
+      fakeBin,
+      '#!/usr/bin/env node\nprocess.stdout.write("tool 1.0.0\\n");\n',
+      { mode: 0o700 },
+    );
+    const { runProcess } = await import('./process');
+    for (const args of [
+      ['init'],
+      ['add', 'tool'],
+      [
+        '-c',
+        'user.name=Fixture',
+        '-c',
+        'user.email=fixture@example.com',
+        'commit',
+        '-m',
+        'fixture',
+      ],
+    ]) {
+      const result = await runProcess('git', ['-C', root, ...args]);
+      expect(result.exitCode).toBe(0);
+    }
+
+    const manifest = await writeExperimentManifest({
+      output,
+      inputs: [],
+      commands: [{ label: 'tool', executable: fakeBin, args: ['--version'] }],
+      gitRepositories: [],
+      dockerImages: [],
+      config: {},
+    });
+
+    expect(manifest.commands.tool?.sourceGit).toMatchObject({
+      path: await import('node:fs/promises').then(({ realpath }) =>
+        realpath(root),
+      ),
+      dirty: false,
+    });
+    expect(manifest.commands.tool?.sourceGit?.commit).toMatch(/^[0-9a-f]{40}$/);
   });
 
   it('fails closed on secrets without echoing their values', async () => {

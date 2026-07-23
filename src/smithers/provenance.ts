@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { chmod, lstat, readFile, readdir, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import {
+  access,
+  chmod,
+  lstat,
+  readFile,
+  readdir,
+  realpath,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { findSecretLiterals } from '../secrets';
@@ -32,7 +41,14 @@ export interface ExperimentManifest {
   >;
   commands: Record<
     string,
-    { executable: string; args: string[]; version: string }
+    {
+      executable: string;
+      resolvedExecutable: string;
+      args: string[];
+      version: string;
+      sha256: string;
+      sourceGit?: { path: string; commit: string; dirty: boolean };
+    }
   >;
   gitRepositories: Record<
     string,
@@ -139,6 +155,70 @@ async function checkedOutput(
   return output;
 }
 
+async function resolveExecutablePath(executable: string): Promise<string> {
+  const candidates: string[] = [];
+  if (path.isAbsolute(executable) || /[\\/]/.test(executable)) {
+    candidates.push(path.resolve(executable));
+  } else {
+    const extensions =
+      process.platform === 'win32'
+        ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT;.COM').split(';')
+        : [''];
+    for (const directory of (process.env.PATH ?? '').split(path.delimiter)) {
+      if (!directory) continue;
+      for (const extension of extensions) {
+        candidates.push(path.join(directory, `${executable}${extension}`));
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    try {
+      await access(candidate, constants.X_OK);
+      return await realpath(candidate);
+    } catch {
+      // Continue until the exact executable selected by PATH is found.
+    }
+  }
+  throw new Error(`cannot resolve executable for provenance: ${executable}`);
+}
+
+async function executableSourceGit(
+  executable: string,
+): Promise<{ path: string; commit: string; dirty: boolean } | undefined> {
+  const rootResult = await runProcess(
+    'git',
+    ['-C', path.dirname(executable), 'rev-parse', '--show-toplevel'],
+    { timeoutMs: 30_000 },
+  );
+  if (rootResult.timedOut || rootResult.exitCode !== 0) return undefined;
+  const root = rootResult.stdout.trim();
+  if (!root) return undefined;
+  const commit = await checkedOutput('git commit for executable', 'git', [
+    '-C',
+    root,
+    'rev-parse',
+    'HEAD',
+  ]);
+  if (!/^[0-9a-f]{40}$/.test(commit)) {
+    throw new Error('git commit for executable is not a SHA-1');
+  }
+  const status = await runProcess(
+    'git',
+    ['-C', root, 'status', '--porcelain'],
+    {
+      timeoutMs: 30_000,
+    },
+  );
+  if (status.timedOut || status.exitCode !== 0) {
+    throw new Error('git status for executable failed');
+  }
+  return {
+    path: path.resolve(root),
+    commit,
+    dirty: Boolean(status.stdout.trim()),
+  };
+}
+
 function secretRules(text: string): string[] {
   const rules = findSecretLiterals(text).map(() => 'provider-key-literal');
   if (JSON_SECRET_FIELD.test(text)) rules.push('json-secret-field');
@@ -194,14 +274,19 @@ export async function writeExperimentManifest(options: {
     if (commands[command.label]) {
       throw new Error(`duplicate command label: ${command.label}`);
     }
+    const resolvedExecutable = await resolveExecutablePath(command.executable);
+    const sourceGit = await executableSourceGit(resolvedExecutable);
     commands[command.label] = {
-      executable: path.resolve(command.executable),
+      executable: command.executable,
+      resolvedExecutable,
       args: [...command.args],
       version: await checkedOutput(
         `version command ${command.label}`,
         command.executable,
         command.args,
       ),
+      sha256: await sha256File(resolvedExecutable),
+      ...(sourceGit ? { sourceGit } : {}),
     };
   }
 
