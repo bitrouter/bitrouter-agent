@@ -45,8 +45,18 @@ export const DEFAULT_SMITHERS_COST_POLICY: SmithersCostPolicy = {
     providerId: 'bitrouter',
     modelId: 'moonshotai/kimi-k2.7-code',
     reconciliationRates: {
-      ambient: { uncachedInput: 0.84, output: 3.99 },
-      bitrouter: { uncachedInput: 0.7125, output: 3 },
+      ambient: {
+        uncachedInput: 0.84,
+        cacheRead: 0.168,
+        cacheWrite: 0.84,
+        output: 3.99,
+      },
+      bitrouter: {
+        uncachedInput: 0.7125,
+        cacheRead: 0.1425,
+        cacheWrite: 0.7125,
+        output: 3,
+      },
     },
   },
 };

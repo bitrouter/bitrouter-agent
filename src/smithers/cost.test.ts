@@ -26,8 +26,18 @@ export const costPolicy = {
     providerId: 'bitrouter',
     modelId: 'moonshotai/kimi-k2.7-code',
     reconciliationRates: {
-      ambient: { uncachedInput: 0.84, output: 3.99 },
-      bitrouter: { uncachedInput: 0.7125, output: 3 },
+      ambient: {
+        uncachedInput: 0.84,
+        cacheRead: 0.168,
+        cacheWrite: 0.84,
+        output: 3.99,
+      },
+      bitrouter: {
+        uncachedInput: 0.7125,
+        cacheRead: 0.1425,
+        cacheWrite: 0.7125,
+        output: 3,
+      },
     },
   },
 } satisfies SmithersCostPolicy;
@@ -120,8 +130,8 @@ describe('provider-aware Smithers cost', () => {
 
   it('freezes the Cloud receipt validation price without treating it as cash evidence', () => {
     expect(economyReconciliationPriceOverrides(costPolicy)).toEqual([
-      'ambient:moonshotai/kimi-k2.7-code=0.84,3.99',
-      'bitrouter:moonshotai/kimi-k2.7-code=0.7125,3',
+      'ambient:moonshotai/kimi-k2.7-code=0.84,0.168,0.84,3.99',
+      'bitrouter:moonshotai/kimi-k2.7-code=0.7125,0.1425,0.7125,3',
     ]);
   });
 
