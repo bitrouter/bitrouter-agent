@@ -1,7 +1,9 @@
 # Smithers SWE-EVO reward-router MVP experiment
 
-Date: 2026-07-23  
-Suite: `swe-evo-dvc-gpt56-kimi-k27-v1`  
+Date: 2026-07-23
+
+Suite: `swe-evo-dvc-gpt56-kimi-k27-v1`
+
 Result: **REJECTED**
 
 ## Executive result

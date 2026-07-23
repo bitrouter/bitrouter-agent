@@ -11,6 +11,7 @@ const valid = [
   '    adequacy:',
   '      enabled: true',
   '      explore_enabled: false',
+  '      max_downgraded_requests_per_session: 3',
   '',
 ].join('\n');
 
@@ -21,6 +22,7 @@ describe('validateFrozenCandidate', () => {
       requestKey: 'key-a',
       lockedTier: 'economy',
       exploreEnabled: false,
+      maxDowngradedRequestsPerSession: 3,
       sha256: createHash('sha256').update(valid).digest('hex'),
     });
     expect(() => validateFrozenCandidate(valid, 'smithers', 'key-b')).toThrow(
@@ -36,6 +38,13 @@ describe('validateFrozenCandidate', () => {
         'key-a',
       ),
     ).toThrow('frozen candidate must disable exploration');
+    expect(() =>
+      validateFrozenCandidate(
+        valid.replace('max_downgraded_requests_per_session: 3', ''),
+        'smithers',
+        'key-a',
+      ),
+    ).toThrow('frozen candidate must cap downgraded requests per session');
     expect(() =>
       validateFrozenCandidate('policies: []\n', 'smithers', 'key-a'),
     ).toThrow('candidate policies must be a mapping');

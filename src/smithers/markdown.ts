@@ -36,6 +36,7 @@ export interface SmithersMarkdownReport {
     sha256: string;
     deterministic: boolean;
     lockedTier: string;
+    maxDowngradedRequestsPerSession: number;
   };
   caveats: string[];
 }
@@ -86,6 +87,7 @@ export function renderSmithersOptimizationMarkdown(
     `- Cloud debit: ${integer(report.budget.spentMicroUsd)} micro-USD of ${integer(report.budget.maximumMicroUsd)} micro-USD; overshoot ${integer(report.budget.overshootMicroUsd)} micro-USD.`,
     `- Conservative next-case bound: ${integer(report.budget.caseBoundMicroUsd)} micro-USD.`,
     `- Frozen candidate: ${report.candidatePolicy.lockedTier}, SHA-256 \`${report.candidatePolicy.sha256}\`, byte deterministic: ${String(report.candidatePolicy.deterministic)}.`,
+    `- Per-session downgrade budget: ${integer(report.candidatePolicy.maxDowngradedRequestsPerSession)} requests; later matching requests escalate to strong.`,
   ];
   if (report.evaluation.failures.length) {
     lines.push('', '## Failed gates', '');

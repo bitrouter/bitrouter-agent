@@ -6,6 +6,7 @@ export interface FrozenCandidateValidation {
   requestKey: string;
   lockedTier: 'economy';
   exploreEnabled: false;
+  maxDowngradedRequestsPerSession: number;
   sha256: string;
 }
 
@@ -51,11 +52,18 @@ export function validateFrozenCandidate(
   if (adequacy.explore_enabled !== false) {
     throw new Error('frozen candidate must disable exploration');
   }
+  const sessionBudget = adequacy.max_downgraded_requests_per_session;
+  if (!Number.isSafeInteger(sessionBudget) || Number(sessionBudget) < 1) {
+    throw new Error(
+      'frozen candidate must cap downgraded requests per session',
+    );
+  }
   return {
     policyName,
     requestKey,
     lockedTier: 'economy',
     exploreEnabled: false,
+    maxDowngradedRequestsPerSession: Number(sessionBudget),
     sha256: createHash('sha256').update(raw).digest('hex'),
   };
 }

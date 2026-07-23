@@ -137,11 +137,13 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
       candidatePolicy: {
         lockedTier: 'economy',
         deterministic: true,
+        maxDowngradedRequestsPerSession: 3,
       },
     });
     const runRoot = path.join(root, 'artifacts', 'smithers-optimization');
     const candidate = await readFile(result.artifacts[0], 'utf8');
     expect(candidate).toContain('explore_enabled: false');
+    expect(candidate).toContain('max_downgraded_requests_per_session: 3');
     expect(candidate).toContain(': economy\n');
     expect(await readFile(path.join(source, 'bitrouter.yaml'), 'utf8')).toBe(
       configBefore,
