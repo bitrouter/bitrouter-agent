@@ -46,9 +46,9 @@ describe('Smithers case isolation', () => {
     expect(safeCaseDirectory('b/c')).toBe('b_c');
     expect(shards.map((row) => row.caseId)).toEqual(['b/c', 'a']);
     expect(path.basename(shards[0]!.path)).toBe('0000-b_c.jsonl');
-    expect((await readFile(shards[0]!.path, 'utf8')).trim().split('\n')).toHaveLength(
-      1,
-    );
+    expect(
+      (await readFile(shards[0]!.path, 'utf8')).trim().split('\n'),
+    ).toHaveLength(1);
     if (process.platform !== 'win32') {
       expect((await stat(path.dirname(shards[0]!.path))).mode & 0o777).toBe(
         0o700,

@@ -1,9 +1,6 @@
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  parseSmithersReport,
-  type SmithersEvalReport,
-} from './report';
+import { parseSmithersReport, type SmithersEvalReport } from './report';
 
 export interface SmithersCase {
   id: string;
@@ -47,9 +44,7 @@ export function parseSmithersCases(raw: string): SmithersCase[] {
       }
       const row = object(decoded, `Smithers case line ${index + 1}`);
       if (typeof row.id !== 'string' || !row.id.trim()) {
-        throw new Error(
-          `Smithers case line ${index + 1} id must be non-empty`,
-        );
+        throw new Error(`Smithers case line ${index + 1} id must be non-empty`);
       }
       return {
         id: row.id,

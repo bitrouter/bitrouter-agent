@@ -35,9 +35,14 @@ export function validateFrozenCandidate(
     policies[policyName],
     `candidate policy ${policyName}`,
   );
-  const routes = mapping(policy.routes, `candidate policy ${policyName} routes`);
+  const routes = mapping(
+    policy.routes,
+    `candidate policy ${policyName} routes`,
+  );
   if (routes[requestKey] !== 'economy') {
-    throw new Error(`target request key is not locked to economy: ${requestKey}`);
+    throw new Error(
+      `target request key is not locked to economy: ${requestKey}`,
+    );
   }
   const adequacy = mapping(
     policy.adequacy,

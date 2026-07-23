@@ -22,10 +22,7 @@ export class CloudBudget {
   readonly caseBoundMicroUsd: number;
   readonly #seen = new Map<string, number>();
 
-  constructor(options: {
-    maximumMicroUsd: number;
-    caseBoundMicroUsd: number;
-  }) {
+  constructor(options: { maximumMicroUsd: number; caseBoundMicroUsd: number }) {
     nonNegativeInteger(options.maximumMicroUsd, 'maximum cloud budget');
     if (
       !Number.isSafeInteger(options.caseBoundMicroUsd) ||
@@ -42,15 +39,9 @@ export class CloudBudget {
       if (!row.requestId.trim()) {
         throw new Error('cloud charge request id must be non-empty');
       }
-      nonNegativeInteger(
-        row.actualCloudDebitMicroUsd,
-        'cloud charge',
-      );
+      nonNegativeInteger(row.actualCloudDebitMicroUsd, 'cloud charge');
       const previous = this.#seen.get(row.requestId);
-      if (
-        previous !== undefined &&
-        previous !== row.actualCloudDebitMicroUsd
-      ) {
+      if (previous !== undefined && previous !== row.actualCloudDebitMicroUsd) {
         throw new Error(`cloud charge changed for request ${row.requestId}`);
       }
       this.#seen.set(row.requestId, row.actualCloudDebitMicroUsd);

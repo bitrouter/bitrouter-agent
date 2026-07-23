@@ -35,7 +35,7 @@ describe('Cloud balance evidence', () => {
       [
         '#!/usr/bin/env node',
         "if (process.argv.slice(2).join(' ') !== 'cloud billing balance --json') process.exit(9);",
-        "process.stdout.write('{\"balance_micro_usd\":50,\"pending_debits_micro_usd\":2,\"available_micro_usd\":48,\"currency\":\"USD\"}');",
+        'process.stdout.write(\'{"balance_micro_usd":50,"pending_debits_micro_usd":2,"available_micro_usd":48,"currency":"USD"}\');',
       ].join('\n'),
       { mode: 0o700 },
     );

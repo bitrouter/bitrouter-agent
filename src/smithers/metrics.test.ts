@@ -64,11 +64,7 @@ describe('phaseMetrics', () => {
         { id: 'a', passed: true, critical: true },
         { id: 'b', passed: false },
       ]),
-      [
-        usage('one', 120),
-        usage('two', 80),
-        '',
-      ].join('\n'),
+      [usage('one', 120), usage('two', 80), ''].join('\n'),
       policy,
     );
 

@@ -35,7 +35,7 @@ describe('Smithers experiment provenance', () => {
       fakeDocker,
       [
         '#!/usr/bin/env node',
-        "process.stdout.write('[\"repo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]\\n');",
+        'process.stdout.write(\'["repo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]\\n\');',
       ].join('\n'),
       { mode: 0o700 },
     );
@@ -46,9 +46,7 @@ describe('Smithers experiment provenance', () => {
         { label: 'workflow', path: workflow },
         { label: 'private', path: tree },
       ],
-      commands: [
-        { label: 'tool', executable: fakeBin, args: ['--version'] },
-      ],
+      commands: [{ label: 'tool', executable: fakeBin, args: ['--version'] }],
       gitRepositories: [
         {
           label: 'agent',
@@ -64,14 +62,19 @@ describe('Smithers experiment provenance', () => {
     });
 
     expect(manifest.inputs.workflow?.sha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(manifest.inputs.private).toMatchObject({ type: 'directory', files: 2 });
+    expect(manifest.inputs.private).toMatchObject({
+      type: 'directory',
+      files: 2,
+    });
     expect(manifest.commands.tool?.version).toBe('tool 1.2.3');
     expect(manifest.gitRepositories.agent?.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(manifest.dockerImages['repo:fixture']?.repoDigests).toEqual([
       'repo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     ]);
     expect((await stat(output)).mode & 0o777).toBe(0o600);
-    await expect(readFile(output, 'utf8')).resolves.not.toContain('access_token');
+    await expect(readFile(output, 'utf8')).resolves.not.toContain(
+      'access_token',
+    );
   });
 
   it('fails closed on secrets without echoing their values', async () => {

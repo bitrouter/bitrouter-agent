@@ -36,8 +36,8 @@ describe('validateFrozenCandidate', () => {
         'key-a',
       ),
     ).toThrow('frozen candidate must disable exploration');
-    expect(() => validateFrozenCandidate('policies: []\n', 'smithers', 'key-a')).toThrow(
-      'candidate policies must be a mapping',
-    );
+    expect(() =>
+      validateFrozenCandidate('policies: []\n', 'smithers', 'key-a'),
+    ).toThrow('candidate policies must be a mapping');
   });
 });

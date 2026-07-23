@@ -587,10 +587,10 @@ export async function runSmithersOptimization(
   const weightedTarget = config.requestKey?.trim()
     ? undefined
     : selectCostWeightedExplorationTarget(
-      await readFile(baseline.decisionsPath, 'utf8'),
-      baseline.usageJsonl,
-      costPolicy,
-    );
+        await readFile(baseline.decisionsPath, 'utf8'),
+        baseline.usageJsonl,
+        costPolicy,
+      );
   const target = config.requestKey?.trim() || weightedTarget!.requestKey;
   const targetSelection = {
     strategy: config.requestKey?.trim()

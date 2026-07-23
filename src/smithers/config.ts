@@ -1,10 +1,7 @@
 import path from 'node:path';
 import type { Arguments } from 'yargs';
 import type { RunConfig } from '../config';
-import {
-  DEFAULT_SMITHERS_COST_POLICY,
-  type SmithersCostPolicy,
-} from './cost';
+import { DEFAULT_SMITHERS_COST_POLICY, type SmithersCostPolicy } from './cost';
 import type { SmithersOptimizeConfig } from './supervisor';
 
 function optionalString(value: unknown): string | undefined {
@@ -55,7 +52,11 @@ function nonNegativeNumber(
   return parsed;
 }
 
-function microUsdBudget(value: unknown, fallback: number, name: string): number {
+function microUsdBudget(
+  value: unknown,
+  fallback: number,
+  name: string,
+): number {
   const dollars = nonNegativeNumber(value, fallback, name);
   const microUsd = Math.round(dollars * 1_000_000);
   if (!Number.isSafeInteger(microUsd)) {
@@ -64,7 +65,11 @@ function microUsdBudget(value: unknown, fallback: number, name: string): number 
   return microUsd;
 }
 
-function route(value: unknown, fallback: string, name: string): {
+function route(
+  value: unknown,
+  fallback: string,
+  name: string,
+): {
   route: string;
   providerId: string;
   modelId: string;

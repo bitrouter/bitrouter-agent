@@ -89,7 +89,8 @@ export function renderSmithersOptimizationMarkdown(
   ];
   if (report.evaluation.failures.length) {
     lines.push('', '## Failed gates', '');
-    for (const failure of report.evaluation.failures) lines.push(`- ${failure}`);
+    for (const failure of report.evaluation.failures)
+      lines.push(`- ${failure}`);
   }
   lines.push('', '## Caveats', '');
   for (const caveat of report.caveats) lines.push(`- ${caveat}`);

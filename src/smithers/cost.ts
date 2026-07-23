@@ -323,10 +323,7 @@ function classifiedCharge(
   ) {
     if (policy.economy.authoritativeCloud === false) {
       requireStrongEvidence(row);
-      if (
-        row.chargeStatus !== 'computed' ||
-        row.finalChargeMicroUsd === null
-      ) {
+      if (row.chargeStatus !== 'computed' || row.finalChargeMicroUsd === null) {
         throw new Error(
           `local economy usage ${row.requestId} requires computed charge evidence`,
         );
@@ -419,10 +416,7 @@ function decisionRows(raw: string): Record<string, unknown>[] {
   const lines = raw.split(/\r?\n/).filter((line) => line.trim());
   return lines.map((line, index) => {
     try {
-      return object(
-        JSON.parse(line),
-        `policy decision line ${index + 1}`,
-      );
+      return object(JSON.parse(line), `policy decision line ${index + 1}`);
     } catch (error) {
       throw new Error(
         `policy decision line ${index + 1} is invalid: ${error instanceof Error ? error.message : String(error)}`,

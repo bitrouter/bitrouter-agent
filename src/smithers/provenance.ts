@@ -1,11 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  chmod,
-  lstat,
-  readFile,
-  readdir,
-  writeFile,
-} from 'node:fs/promises';
+import { chmod, lstat, readFile, readdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { findSecretLiterals } from '../secrets';
@@ -86,7 +80,9 @@ async function listTree(root: string): Promise<TreeFile[]> {
 }
 
 async function sha256File(file: string): Promise<string> {
-  return createHash('sha256').update(await readFile(file)).digest('hex');
+  return createHash('sha256')
+    .update(await readFile(file))
+    .digest('hex');
 }
 
 async function hashInput(inputPath: string): Promise<{
@@ -179,7 +175,8 @@ export async function writeExperimentManifest(options: {
 }): Promise<ExperimentManifest> {
   const inputs: ExperimentManifest['inputs'] = {};
   for (const input of options.inputs) {
-    if (inputs[input.label]) throw new Error(`duplicate input label: ${input.label}`);
+    if (inputs[input.label])
+      throw new Error(`duplicate input label: ${input.label}`);
     inputs[input.label] = await hashInput(input.path);
   }
 
@@ -233,8 +230,13 @@ export async function writeExperimentManifest(options: {
       ['image', 'inspect', '--format', '{{json .RepoDigests}}', image],
     );
     const decoded = JSON.parse(raw) as unknown;
-    if (!Array.isArray(decoded) || !decoded.every((value) => typeof value === 'string')) {
-      throw new Error(`Docker image ${image} repo digests must be a string array`);
+    if (
+      !Array.isArray(decoded) ||
+      !decoded.every((value) => typeof value === 'string')
+    ) {
+      throw new Error(
+        `Docker image ${image} repo digests must be a string array`,
+      );
     }
     dockerImages[image] = { repoDigests: [...decoded].sort() };
   }
@@ -257,9 +259,14 @@ export async function writeExperimentManifest(options: {
   const serialized = `${JSON.stringify(manifest, null, 2)}\n`;
   const rules = secretRules(serialized);
   if (rules.length) {
-    throw new Error(`experiment manifest contains secrets: ${rules.join(', ')}`);
+    throw new Error(
+      `experiment manifest contains secrets: ${rules.join(', ')}`,
+    );
   }
-  await writeFile(options.output, serialized, { encoding: 'utf8', mode: 0o600 });
+  await writeFile(options.output, serialized, {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
   await chmod(options.output, 0o600);
   return manifest;
 }

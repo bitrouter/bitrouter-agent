@@ -32,7 +32,10 @@ export interface SmithersWorkspace {
   shardsRoot: string;
 }
 
-async function copyPrivateTree(source: string, destination: string): Promise<void> {
+async function copyPrivateTree(
+  source: string,
+  destination: string,
+): Promise<void> {
   await mkdir(destination, { recursive: true, mode: 0o700 });
   await chmod(destination, 0o700);
   const entries = await readdir(source, { withFileTypes: true });
@@ -54,10 +57,7 @@ export async function prepareCaseRoot(
   workspace: SmithersWorkspace,
   caseId: string,
 ): Promise<string> {
-  const directory = path.join(
-    workspace.publicRoot,
-    safeCaseDirectory(caseId),
-  );
+  const directory = path.join(workspace.publicRoot, safeCaseDirectory(caseId));
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await chmod(directory, 0o700);
   return directory;

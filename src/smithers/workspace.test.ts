@@ -105,10 +105,7 @@ describe('prepareSmithersWorkspace', () => {
       port: 4571,
       privateDataSource: privateSource,
     });
-    const caseRoot = await prepareCaseRoot(
-      workspace,
-      'iterative__dvc_1/2',
-    );
+    const caseRoot = await prepareCaseRoot(workspace, 'iterative__dvc_1/2');
 
     await expect(
       readFile(

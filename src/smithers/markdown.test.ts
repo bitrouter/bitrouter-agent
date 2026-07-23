@@ -63,6 +63,8 @@ describe('renderSmithersOptimizationMarkdown', () => {
     expect(first).toContain('25.00%');
     expect(first).toContain('4 / 4');
     expect(first).toContain('2,000 micro-USD');
-    expect(first).toContain('do not reduce the Codex subscription cash payment');
+    expect(first).toContain(
+      'do not reduce the Codex subscription cash payment',
+    );
   });
 });

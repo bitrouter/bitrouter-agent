@@ -130,7 +130,10 @@ describe('resolveSmithersOptimizeConfig', () => {
     };
     expect(() =>
       resolveSmithersOptimizeConfig(
-        { ...required, 'strong-route': 'missing-provider' } as unknown as Arguments,
+        {
+          ...required,
+          'strong-route': 'missing-provider',
+        } as unknown as Arguments,
         base,
       ),
     ).toThrow('--strong-route must be provider:model');
