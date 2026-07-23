@@ -8,6 +8,8 @@ interface PhaseSummary {
 
 export interface SmithersMarkdownReport {
   suite: string;
+  accepted: boolean;
+  acceptanceFailures: string[];
   routes: { strong: string; economy: string };
   evaluationCases: number;
   trainingCases: number;
@@ -31,6 +33,13 @@ export interface SmithersMarkdownReport {
     spentMicroUsd: number;
     overshootMicroUsd: number;
     requestCount: number;
+  };
+  cloudBalance?: {
+    walletDeltaMicroUsd: number;
+    requestScopedDebitMicroUsd: number;
+    externalConcurrentDebitMicroUsd: number;
+    matched: boolean;
+    walletCoversRequestScopedDebit: boolean;
   };
   candidatePolicy: {
     sha256: string;
@@ -58,7 +67,7 @@ export function renderSmithersOptimizationMarkdown(
 ): string {
   const status = report.evaluation.inconclusive
     ? 'INCONCLUSIVE'
-    : report.evaluation.accepted
+    : report.accepted
       ? 'ACCEPTED'
       : 'REJECTED';
   const lines = [
@@ -89,10 +98,14 @@ export function renderSmithersOptimizationMarkdown(
     `- Frozen candidate: ${report.candidatePolicy.lockedTier}, SHA-256 \`${report.candidatePolicy.sha256}\`, byte deterministic: ${String(report.candidatePolicy.deterministic)}.`,
     `- Per-session downgrade budget: ${integer(report.candidatePolicy.maxDowngradedRequestsPerSession)} requests; later matching requests escalate to strong.`,
   ];
-  if (report.evaluation.failures.length) {
+  if (report.cloudBalance) {
+    lines.push(
+      `- Wallet delta: ${integer(report.cloudBalance.walletDeltaMicroUsd)} micro-USD; authoritative request-scoped debit: ${integer(report.cloudBalance.requestScopedDebitMicroUsd)} micro-USD; concurrent external debit: ${integer(report.cloudBalance.externalConcurrentDebitMicroUsd)} micro-USD; exact match: ${String(report.cloudBalance.matched)}.`,
+    );
+  }
+  if (report.acceptanceFailures.length) {
     lines.push('', '## Failed gates', '');
-    for (const failure of report.evaluation.failures)
-      lines.push(`- ${failure}`);
+    for (const failure of report.acceptanceFailures) lines.push(`- ${failure}`);
   }
   lines.push('', '## Caveats', '');
   for (const caveat of report.caveats) lines.push(`- ${caveat}`);

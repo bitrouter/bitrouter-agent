@@ -21,7 +21,9 @@ Cloud debit stays within the configured budget.
   output/reasoning. It is not counted as incremental cash debit because the
   provider uses the host Codex subscription.
 - The Kimi tier uses only its authoritative request-scoped BitRouter Cloud
-  receipt. Wallet balance delta is a separate reconciliation check.
+  receipt. Wallet balance delta is a separate coverage check: a shortfall fails
+  closed, while any excess is reported as unattributed concurrent account
+  traffic and is not charged to the experiment.
 - The default full-run ceiling is $5, with a conservative $1 next-case
   admission bound. The scripts never top up the account.
 - Determinism refers to the frozen YAML bytes, not model outputs or benchmark

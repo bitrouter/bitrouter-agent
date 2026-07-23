@@ -14,6 +14,8 @@ export interface CloudBalanceReconciliation {
   requestScopedDebitMicroUsd: number;
   differenceMicroUsd: number;
   matched: boolean;
+  walletCoversRequestScopedDebit: boolean;
+  externalConcurrentDebitMicroUsd: number;
 }
 
 function object(value: unknown): Record<string, unknown> {
@@ -96,6 +98,7 @@ export function reconcileCloudBalance(input: {
   );
   const walletDeltaMicroUsd = beforeBalanceMicroUsd - afterBalanceMicroUsd;
   const differenceMicroUsd = walletDeltaMicroUsd - requestScopedDebitMicroUsd;
+  const walletCoversRequestScopedDebit = differenceMicroUsd >= 0;
   return {
     beforeBalanceMicroUsd,
     afterBalanceMicroUsd,
@@ -103,6 +106,8 @@ export function reconcileCloudBalance(input: {
     requestScopedDebitMicroUsd,
     differenceMicroUsd,
     matched: differenceMicroUsd === 0,
+    walletCoversRequestScopedDebit,
+    externalConcurrentDebitMicroUsd: Math.max(0, differenceMicroUsd),
   };
 }
 
@@ -131,7 +136,10 @@ export async function waitForCloudBalanceReconciliation(input: {
       afterBalanceMicroUsd: balance.balanceMicroUsd,
       requestScopedDebitMicroUsd: input.requestScopedDebitMicroUsd,
     });
-    if (reconciliation.matched || Date.now() >= deadline) {
+    if (
+      reconciliation.walletCoversRequestScopedDebit ||
+      Date.now() >= deadline
+    ) {
       return reconciliation;
     }
     await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));

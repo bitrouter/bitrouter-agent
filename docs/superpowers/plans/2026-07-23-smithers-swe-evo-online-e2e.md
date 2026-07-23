@@ -845,7 +845,7 @@ Expected: the script starts and stops its isolated daemon, both responses contai
 
 - [ ] **Step 3: Reconcile request-scoped charge and wallet delta**
 
-Inspect `.local/smithers-swe-evo/provider-smoke/summary.json`. Require the authoritative Kimi receipt/request id and the request-scoped debit to be internally exact. Compare pre/post `balance_micro_usd`; if concurrent account traffic makes the wallet delta differ, record the mismatch and rerun the isolated smoke in a quiet window before the full experiment. The request-scoped receipt remains the cost source of truth; the wallet delta is only reconciliation evidence.
+Inspect `.local/smithers-swe-evo/provider-smoke/summary.json`. Require the authoritative Kimi receipt/request id and the request-scoped debit to be internally exact. Compare pre/post `balance_micro_usd`: a wallet delta below the scoped receipts fails closed; an excess is recorded as unattributed concurrent account traffic. The request-scoped receipt remains the cost source of truth; the wallet delta is only coverage evidence.
 
 ### Task 10: Complete 4/3/4 online experiment and measurement
 

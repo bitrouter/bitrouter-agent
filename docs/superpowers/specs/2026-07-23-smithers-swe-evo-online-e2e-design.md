@@ -121,10 +121,12 @@ normalized_savings = 1 - holdout_cost_per_success / baseline_cost_per_success
 actual_cloud_debit = sum(authoritative charges for experiment request ids)
 ```
 
-The before/after wallet balance delta is a reconciliation check, not the source
-of truth: unrelated concurrent account traffic could otherwise be attributed to
-this experiment. A mismatch between request-scoped settlement and wallet delta
-is surfaced and makes the monetary result inconclusive until reconciled.
+The before/after wallet balance delta is a coverage check, not the source of
+truth: unrelated concurrent account traffic could otherwise be attributed to
+this experiment. A wallet delta below request-scoped settlement fails closed. A
+larger wallet delta is surfaced as unattributed concurrent account traffic but
+does not inflate the experiment's debit or make an internally exact set of
+request-scoped receipts inconclusive.
 
 If a phase has zero successful cases, cost per success is undefined and the
 candidate is inconclusive/rejected rather than reported as an infinite saving.

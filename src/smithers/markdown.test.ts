@@ -5,6 +5,8 @@ describe('renderSmithersOptimizationMarkdown', () => {
   it('renders deterministic quality, normalized cost, debit, budget, and caveat evidence', () => {
     const report = {
       schemaVersion: 2,
+      accepted: true,
+      acceptanceFailures: [],
       suite: 'swe-evo',
       routes: {
         strong: 'openai-codex:gpt-5.6-sol',
@@ -45,6 +47,13 @@ describe('renderSmithersOptimizationMarkdown', () => {
         overshootMicroUsd: 0,
         requestCount: 3,
       },
+      cloudBalance: {
+        walletDeltaMicroUsd: 2_300,
+        requestScopedDebitMicroUsd: 2_000,
+        externalConcurrentDebitMicroUsd: 300,
+        matched: false,
+        walletCoversRequestScopedDebit: true,
+      },
       candidatePolicy: {
         path: '/private/policy-candidate.yaml',
         sha256: 'a'.repeat(64),
@@ -65,6 +74,7 @@ describe('renderSmithersOptimizationMarkdown', () => {
     expect(first).toContain('4 / 4');
     expect(first).toContain('2,000 micro-USD');
     expect(first).toContain('Per-session downgrade budget: 3 requests');
+    expect(first).toContain('concurrent external debit: 300 micro-USD');
     expect(first).toContain(
       'do not reduce the Codex subscription cash payment',
     );

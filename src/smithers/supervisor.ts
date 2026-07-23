@@ -78,6 +78,8 @@ export interface SmithersOptimizeConfig {
 
 export interface SmithersOptimizationReport {
   schemaVersion: 2;
+  accepted: boolean;
+  acceptanceFailures: string[];
   suite: string;
   routes: { strong: string; economy: string };
   evaluationCases: number;
@@ -825,6 +827,16 @@ export async function runSmithersOptimization(
         readBalance: () => readCloudBalance(config.bitrouterBin),
       })
     : undefined;
+  const acceptanceFailures = [...evaluation.failures];
+  if (budget.snapshot().overshootMicroUsd !== 0) {
+    acceptanceFailures.push('Cloud budget overshoot is non-zero');
+  }
+  if (cloudBalance && !cloudBalance.walletCoversRequestScopedDebit) {
+    acceptanceFailures.push(
+      'wallet delta does not yet cover authoritative request-scoped debit',
+    );
+  }
+  const accepted = evaluation.accepted && acceptanceFailures.length === 0;
   const manifestPath = path.join(runRoot, 'experiment-manifest.json');
   const provenanceInputs = [
     { label: 'workflow', path: config.workflow },
@@ -874,6 +886,8 @@ export async function runSmithersOptimization(
   });
   const report: SmithersOptimizationReport = {
     schemaVersion: 2,
+    accepted,
+    acceptanceFailures,
     suite: config.suite,
     routes: {
       strong: costPolicy.strong.route,
@@ -913,10 +927,6 @@ export async function runSmithersOptimization(
   await scanArtifactTreeForSecrets(runRoot, {
     excludeBenchmarkWorktrees: true,
   });
-  const accepted =
-    evaluation.accepted &&
-    budget.snapshot().overshootMicroUsd === 0 &&
-    (cloudBalance?.matched ?? true);
   return {
     accepted,
     artifacts: [candidatePath, reportPath, markdownPath, manifestPath],

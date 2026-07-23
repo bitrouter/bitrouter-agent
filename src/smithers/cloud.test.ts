@@ -60,14 +60,31 @@ describe('Cloud balance evidence', () => {
       requestScopedDebitMicroUsd: 80,
       differenceMicroUsd: 0,
       matched: true,
+      walletCoversRequestScopedDebit: true,
+      externalConcurrentDebitMicroUsd: 0,
     });
     expect(
       reconcileCloudBalance({
         beforeBalanceMicroUsd: 1_000,
         afterBalanceMicroUsd: 900,
         requestScopedDebitMicroUsd: 80,
-      }).matched,
-    ).toBe(false);
+      }),
+    ).toMatchObject({
+      matched: false,
+      walletCoversRequestScopedDebit: true,
+      externalConcurrentDebitMicroUsd: 20,
+    });
+    expect(
+      reconcileCloudBalance({
+        beforeBalanceMicroUsd: 1_000,
+        afterBalanceMicroUsd: 950,
+        requestScopedDebitMicroUsd: 80,
+      }),
+    ).toMatchObject({
+      matched: false,
+      walletCoversRequestScopedDebit: false,
+      externalConcurrentDebitMicroUsd: 0,
+    });
   });
 
   it('waits for the eventually consistent wallet view to reach the receipt debit', async () => {
@@ -86,5 +103,29 @@ describe('Cloud balance evidence', () => {
         pollIntervalMs: 1,
       }),
     ).resolves.toMatchObject({ matched: true, walletDeltaMicroUsd: 80 });
+  });
+
+  it('accepts excess wallet debit as concurrent traffic once scoped receipts are covered', async () => {
+    const balances = [1_000, 950, 890];
+    await expect(
+      waitForCloudBalanceReconciliation({
+        beforeBalanceMicroUsd: 1_000,
+        requestScopedDebitMicroUsd: 80,
+        readBalance: async () => ({
+          balanceMicroUsd: balances.shift() ?? 890,
+          pendingDebitsMicroUsd: 0,
+          availableMicroUsd: 890,
+          currency: 'USD',
+        }),
+        timeoutMs: 100,
+        pollIntervalMs: 1,
+      }),
+    ).resolves.toMatchObject({
+      matched: false,
+      walletCoversRequestScopedDebit: true,
+      walletDeltaMicroUsd: 110,
+      requestScopedDebitMicroUsd: 80,
+      externalConcurrentDebitMicroUsd: 30,
+    });
   });
 });
