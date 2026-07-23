@@ -1,0 +1,71 @@
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  parseCloudBalance,
+  readCloudBalance,
+  reconcileCloudBalance,
+} from './cloud';
+
+describe('Cloud balance evidence', () => {
+  it('parses machine-readable micro-USD fields without rounding', () => {
+    expect(
+      parseCloudBalance(
+        JSON.stringify({
+          balance_micro_usd: 14_751_690,
+          pending_debits_micro_usd: 0,
+          available_micro_usd: 14_751_690,
+          currency: 'USD',
+        }),
+      ),
+    ).toEqual({
+      balanceMicroUsd: 14_751_690,
+      pendingDebitsMicroUsd: 0,
+      availableMicroUsd: 14_751_690,
+      currency: 'USD',
+    });
+  });
+
+  it('spawns the exact JSON balance command without a shell', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'smithers-cloud-'));
+    const executable = path.join(directory, 'fake-bitrouter');
+    await writeFile(
+      executable,
+      [
+        '#!/usr/bin/env node',
+        "if (process.argv.slice(2).join(' ') !== 'cloud billing balance --json') process.exit(9);",
+        "process.stdout.write('{\"balance_micro_usd\":50,\"pending_debits_micro_usd\":2,\"available_micro_usd\":48,\"currency\":\"USD\"}');",
+      ].join('\n'),
+      { mode: 0o700 },
+    );
+    await expect(readCloudBalance(executable)).resolves.toMatchObject({
+      balanceMicroUsd: 50,
+      availableMicroUsd: 48,
+    });
+  });
+
+  it('treats wallet delta as reconciliation evidence, not the cost source', () => {
+    expect(
+      reconcileCloudBalance({
+        beforeBalanceMicroUsd: 1_000,
+        afterBalanceMicroUsd: 920,
+        requestScopedDebitMicroUsd: 80,
+      }),
+    ).toEqual({
+      beforeBalanceMicroUsd: 1_000,
+      afterBalanceMicroUsd: 920,
+      walletDeltaMicroUsd: 80,
+      requestScopedDebitMicroUsd: 80,
+      differenceMicroUsd: 0,
+      matched: true,
+    });
+    expect(
+      reconcileCloudBalance({
+        beforeBalanceMicroUsd: 1_000,
+        afterBalanceMicroUsd: 900,
+        requestScopedDebitMicroUsd: 80,
+      }).matched,
+    ).toBe(false);
+  });
+});
