@@ -1,6 +1,20 @@
-import { createHash } from 'node:crypto';
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import {
+  combineSmithersReports,
+  materializeCaseShards,
+  parseSmithersCases,
+} from './cases';
+import { CloudBudget, type CloudBudgetSnapshot } from './budget';
+import {
+  validateFrozenCandidate,
+  type FrozenCandidateValidation,
+} from './candidate';
+import {
+  readCloudBalance,
+  reconcileCloudBalance,
+  type CloudBalanceReconciliation,
+} from './cloud';
 import {
   evaluateCandidate,
   phaseMetrics,
@@ -10,16 +24,27 @@ import {
 } from './metrics';
 import {
   DEFAULT_SMITHERS_COST_POLICY,
+  parseMeteringUsage,
   selectCostWeightedExplorationTarget,
+  summarizeUsage,
   type SmithersCostPolicy,
 } from './cost';
+import { renderSmithersOptimizationMarkdown } from './markdown';
+import {
+  scanArtifactTreeForSecrets,
+  writeExperimentManifest,
+} from './provenance';
 import { runProcess, type ProcessOptions, type ProcessResult } from './process';
 import {
   outcomesJsonl,
   parseSmithersReport,
   type SmithersEvalReport,
 } from './report';
-import { prepareSmithersWorkspace, type SmithersWorkspace } from './workspace';
+import {
+  prepareCaseRoot,
+  prepareSmithersWorkspace,
+  type SmithersWorkspace,
+} from './workspace';
 
 export interface SmithersOptimizeConfig {
   workflow: string;
@@ -46,20 +71,29 @@ export interface SmithersOptimizeConfig {
 }
 
 export interface SmithersOptimizationReport {
-  schemaVersion: 1;
+  schemaVersion: 2;
   suite: string;
+  routes: { strong: string; economy: string };
   evaluationCases: number;
-  explorationTarget: string;
+  trainingCases: number;
+  explorationTargetSelection: {
+    strategy: 'explicit' | 'normalized_spend';
+    requestKey: string;
+    normalizedSpendMicroUsd: number;
+  };
   trainingEpisodes: number;
   baseline: SmithersPhaseMetrics;
   candidate: SmithersPhaseMetrics;
   evaluation: CandidateEvaluation;
-  candidatePolicy: {
+  budget: CloudBudgetSnapshot;
+  cloudBalance?: CloudBalanceReconciliation;
+  candidatePolicy: FrozenCandidateValidation & {
     path: string;
-    sha256: string;
     bitrouterDigest?: string;
     deterministic: true;
   };
+  provenance: { manifestPath: string };
+  caveats: string[];
 }
 
 export interface SmithersOptimizeResult {
@@ -240,6 +274,8 @@ async function runPhase(
   phase: 'baseline' | 'training' | 'holdout',
   casesPath: string,
   runLabel: string,
+  budget: CloudBudget,
+  costPolicy: SmithersCostPolicy,
   explorationTarget?: string,
 ): Promise<PhaseResult> {
   const tracesPath = path.join(workspace.directory, `${runLabel}-traces.jsonl`);
@@ -249,6 +285,11 @@ async function runPhase(
   );
   const reportPath = path.join(workspace.directory, `${runLabel}-report.json`);
   const usagePath = path.join(workspace.directory, `${runLabel}-usage.jsonl`);
+  const shards = await materializeCaseShards(
+    casesPath,
+    path.join(workspace.shardsRoot, runLabel),
+  );
+  const reports: SmithersEvalReport[] = [];
   const startedAt = new Date();
   const daemonEnv: NodeJS.ProcessEnv = {
     ...process.env,
@@ -273,38 +314,74 @@ async function runPhase(
       BITROUTER_BENCHMARK_RUN_ID: `${config.suite}:${runLabel}`,
       BITROUTER_POLICY_PHASE: phase,
       SMITHERS_DB_PATH: path.join(workspace.directory, 'smithers.db'),
+      SWEEVO_WORKROOT: workspace.publicRoot,
+      BITROUTER_SWEEVO_PRIVATE_DIR: workspace.privateRoot,
       ...(phase === 'training' && explorationTarget
         ? { BITROUTER_EXPLORATION_TARGET: explorationTarget }
         : {}),
     };
-    await checked(
-      `Smithers ${phase} evaluation`,
-      config.smithersBin,
-      [
-        ...(config.smithersArgs ?? []),
-        'eval',
-        config.workflow,
-        '--cases',
-        casesPath,
-        '--suite',
-        config.suite,
-        '--run-label',
-        runLabel,
-        '--report',
-        reportPath,
-        '--force',
-      ],
-      {
-        cwd: workspace.directory,
-        env: smithersEnv,
-        timeoutMs: config.processTimeoutMs ?? 1_800_000,
-      },
-      [0, 1],
-    );
+    for (const [index, shard] of shards.entries()) {
+      budget.assertMayStartCase(shard.caseId);
+      const caseRoot = await prepareCaseRoot(workspace, shard.caseId);
+      const caseReportPath = path.join(
+        workspace.directory,
+        `${runLabel}-${String(index + 1).padStart(3, '0')}-report.json`,
+      );
+      await checked(
+        `Smithers ${phase} case ${shard.caseId}`,
+        config.smithersBin,
+        [
+          ...(config.smithersArgs ?? []),
+          'eval',
+          config.workflow,
+          '--cases',
+          shard.path,
+          '--root',
+          caseRoot,
+          '--suite',
+          config.suite,
+          '--run-label',
+          `${runLabel}-${String(index + 1).padStart(3, '0')}`,
+          '--report',
+          caseReportPath,
+          '--force',
+        ],
+        {
+          cwd: workspace.directory,
+          env: smithersEnv,
+          timeoutMs: config.processTimeoutMs ?? 1_800_000,
+        },
+        [0, 1],
+      );
+      const report = parseSmithersReport(
+        await readFile(caseReportPath, 'utf8'),
+      );
+      if (
+        report.summary.total !== 1 ||
+        report.results[0]?.caseId !== shard.caseId
+      ) {
+        throw new Error(
+          `Smithers ${phase} case report does not match shard ${shard.caseId}`,
+        );
+      }
+      reports.push(report);
+      const cumulativeUsage = await exportUsage(
+        config,
+        workspace,
+        usagePath,
+        startedAt,
+      );
+      const usageSummary = summarizeUsage(
+        parseMeteringUsage(cumulativeUsage),
+        costPolicy,
+      );
+      budget.observe(usageSummary.cloudCharges);
+    }
   } finally {
     await stopDaemon(config, workspace);
   }
-  const report = parseSmithersReport(await readFile(reportPath, 'utf8'));
+  const report = combineSmithersReports(config.suite, reports);
+  await writePrivateFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   const usageJsonl = await exportUsage(config, workspace, usagePath, startedAt);
   const phaseEvidence = { report, tracesPath, decisionsPath, usagePath };
   const evidence = await validatePhaseEvidence(
@@ -385,10 +462,6 @@ async function applyTrainingReward(
   );
 }
 
-function digest(raw: string): string {
-  return createHash('sha256').update(raw).digest('hex');
-}
-
 async function exportCandidate(
   config: SmithersOptimizeConfig,
   workspace: SmithersWorkspace,
@@ -435,6 +508,32 @@ async function createRunRoot(runRoot: string): Promise<void> {
   }
 }
 
+async function discoverDockerImages(
+  privateDataSource: string | undefined,
+): Promise<string[]> {
+  if (!privateDataSource) return [];
+  const instances = path.join(privateDataSource, 'instances');
+  let entries: string[];
+  try {
+    entries = await readdir(instances);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  const images = new Set<string>();
+  for (const entry of entries.sort()) {
+    if (!entry.endsWith('.json')) continue;
+    const decoded = object(
+      JSON.parse(await readFile(path.join(instances, entry), 'utf8')),
+      `private instance ${entry}`,
+    );
+    if (typeof decoded.image === 'string' && decoded.image.trim()) {
+      images.add(decoded.image.trim());
+    }
+  }
+  return [...images].sort();
+}
+
 /**
  * Supervise a complete baseline → reward training → frozen candidate → holdout
  * run. The active source config and policy are read-only throughout.
@@ -444,6 +543,12 @@ export async function runSmithersOptimization(
 ): Promise<SmithersOptimizeResult> {
   const episodes = config.maxTrainingEpisodes ?? 1;
   const basePort = config.basePort ?? 43_560;
+  const costPolicy = config.costPolicy ?? DEFAULT_SMITHERS_COST_POLICY;
+  const budget = new CloudBudget({
+    maximumMicroUsd: config.cloudBudgetMicroUsd ?? 5_000_000,
+    caseBoundMicroUsd: config.cloudCaseBoundMicroUsd ?? 1_000_000,
+  });
+  const authoritativeCloud = costPolicy.economy.authoritativeCloud !== false;
   if (!Number.isInteger(episodes) || episodes < 1) {
     throw new Error('maxTrainingEpisodes must be a positive integer');
   }
@@ -455,9 +560,17 @@ export async function runSmithersOptimization(
     'smithers-optimization',
   );
   await createRunRoot(runRoot);
+  const balanceBefore = authoritativeCloud
+    ? await readCloudBalance(config.bitrouterBin)
+    : undefined;
+  const trainingCasesPath = config.trainingCases ?? config.evaluationCases;
+  const trainingCaseCount = parseSmithersCases(
+    await readFile(trainingCasesPath, 'utf8'),
+  ).length;
 
   const baselineWorkspace = await prepareSmithersWorkspace({
     sourceConfig: config.bitrouterConfig,
+    privateDataSource: config.privateDataSource,
     directory: path.join(runRoot, 'baseline'),
     port: basePort,
     exploreEnabled: false,
@@ -468,17 +581,28 @@ export async function runSmithersOptimization(
     'baseline',
     config.evaluationCases,
     'baseline',
+    budget,
+    costPolicy,
   );
-  const target =
-    config.requestKey?.trim() ||
-    selectCostWeightedExplorationTarget(
+  const weightedTarget = config.requestKey?.trim()
+    ? undefined
+    : selectCostWeightedExplorationTarget(
       await readFile(baseline.decisionsPath, 'utf8'),
       baseline.usageJsonl,
-      config.costPolicy ?? DEFAULT_SMITHERS_COST_POLICY,
-    ).requestKey;
+      costPolicy,
+    );
+  const target = config.requestKey?.trim() || weightedTarget!.requestKey;
+  const targetSelection = {
+    strategy: config.requestKey?.trim()
+      ? ('explicit' as const)
+      : ('normalized_spend' as const),
+    requestKey: target,
+    normalizedSpendMicroUsd: weightedTarget?.normalizedSpendMicroUsd ?? 0,
+  };
 
   const trainingWorkspace = await prepareSmithersWorkspace({
     sourceConfig: config.bitrouterConfig,
+    privateDataSource: config.privateDataSource,
     directory: path.join(runRoot, 'training'),
     port: basePort + 1,
     exploreEnabled: true,
@@ -489,8 +613,10 @@ export async function runSmithersOptimization(
       config,
       trainingWorkspace,
       'training',
-      config.trainingCases ?? config.evaluationCases,
+      trainingCasesPath,
       label,
+      budget,
+      costPolicy,
       target,
     );
     await applyTrainingReward(config, trainingWorkspace, training, episode);
@@ -511,10 +637,16 @@ export async function runSmithersOptimization(
   if (firstExport.raw !== secondExport.raw) {
     throw new Error('BitRouter candidate export is not byte deterministic');
   }
+  const candidateValidation = validateFrozenCandidate(
+    firstExport.raw,
+    'smithers',
+    target,
+  );
 
   const holdoutWorkspace = await prepareSmithersWorkspace({
     sourceConfig: config.bitrouterConfig,
     policySource: candidatePath,
+    privateDataSource: config.privateDataSource,
     directory: path.join(runRoot, 'holdout'),
     port: basePort + 2,
   });
@@ -524,6 +656,8 @@ export async function runSmithersOptimization(
     'holdout',
     config.evaluationCases,
     'holdout',
+    budget,
+    costPolicy,
   );
   assertComparableEvaluationSet(
     baseline.report,
@@ -534,41 +668,121 @@ export async function runSmithersOptimization(
   const baselineMetrics = phaseMetrics(
     baseline.report,
     baseline.usageJsonl,
-    config.costPolicy ?? DEFAULT_SMITHERS_COST_POLICY,
+    costPolicy,
   );
   const candidateMetrics = phaseMetrics(
     holdout.report,
     holdout.usageJsonl,
-    config.costPolicy ?? DEFAULT_SMITHERS_COST_POLICY,
+    costPolicy,
   );
   const evaluation = evaluateCandidate(
     baselineMetrics,
     candidateMetrics,
     config.thresholds,
   );
+  const balanceAfter = authoritativeCloud
+    ? await readCloudBalance(config.bitrouterBin)
+    : undefined;
+  const cloudBalance =
+    balanceBefore && balanceAfter
+      ? reconcileCloudBalance({
+          beforeBalanceMicroUsd: balanceBefore.balanceMicroUsd,
+          afterBalanceMicroUsd: balanceAfter.balanceMicroUsd,
+          requestScopedDebitMicroUsd: budget.spentMicroUsd,
+        })
+      : undefined;
+  const manifestPath = path.join(runRoot, 'experiment-manifest.json');
+  const provenanceInputs = [
+    { label: 'workflow', path: config.workflow },
+    { label: 'evaluation-cases', path: config.evaluationCases },
+    { label: 'training-cases', path: trainingCasesPath },
+    { label: 'bitrouter-config', path: config.bitrouterConfig },
+    { label: 'candidate-policy', path: candidatePath },
+    ...(config.privateDataSource
+      ? [{ label: 'private-data', path: config.privateDataSource }]
+      : []),
+    ...(config.provenancePaths ?? []).map((inputPath, index) => ({
+      label: `provenance-${String(index + 1).padStart(3, '0')}`,
+      path: inputPath,
+    })),
+  ];
+  const smithersRoot = process.env.BITROUTER_SMITHERS_ROOT?.trim();
+  await writeExperimentManifest({
+    output: manifestPath,
+    inputs: provenanceInputs,
+    commands: [
+      {
+        label: 'bitrouter',
+        executable: config.bitrouterBin,
+        args: ['--version'],
+      },
+      {
+        label: 'smithers',
+        executable: config.smithersBin,
+        args: ['--version'],
+      },
+    ],
+    gitRepositories: [
+      { label: 'bitrouter-agent', path: process.cwd() },
+      ...(smithersRoot ? [{ label: 'smithers', path: smithersRoot }] : []),
+    ],
+    dockerImages: await discoverDockerImages(config.privateDataSource),
+    config: {
+      suite: config.suite,
+      strongRoute: costPolicy.strong.route,
+      economyRoute: costPolicy.economy.route,
+      strongRates: costPolicy.strong.rates,
+      evaluationCases: baseline.report.summary.total,
+      trainingCases: trainingCaseCount,
+      budget: budget.snapshot(),
+    },
+  });
   const report: SmithersOptimizationReport = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     suite: config.suite,
+    routes: {
+      strong: costPolicy.strong.route,
+      economy: costPolicy.economy.route,
+    },
     evaluationCases: baseline.report.summary.total,
-    explorationTarget: target,
+    trainingCases: trainingCaseCount,
+    explorationTargetSelection: targetSelection,
     trainingEpisodes: episodes,
     baseline: baselineMetrics,
     candidate: candidateMetrics,
     evaluation,
+    budget: budget.snapshot(),
+    ...(cloudBalance ? { cloudBalance } : {}),
     candidatePolicy: {
+      ...candidateValidation,
       path: candidatePath,
-      sha256: digest(firstExport.raw),
       ...(firstExport.routerDigest
         ? { bitrouterDigest: firstExport.routerDigest }
         : {}),
       deterministic: true,
     },
+    provenance: { manifestPath },
+    caveats: [
+      'Normalized API-equivalent savings do not reduce the Codex subscription cash payment.',
+      'The frozen YAML is byte deterministic; model outputs and online experiment outcomes are not.',
+      'The MVP optimizes one exact request key and uses a small fixed holdout.',
+    ],
   };
   const reportPath = path.join(runRoot, 'optimization-report.json');
+  const markdownPath = path.join(runRoot, 'optimization-report.md');
   await writePrivateFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  await writePrivateFile(
+    markdownPath,
+    renderSmithersOptimizationMarkdown(report),
+  );
+  await scanArtifactTreeForSecrets(runRoot);
+  const accepted =
+    evaluation.accepted &&
+    budget.snapshot().overshootMicroUsd === 0 &&
+    (cloudBalance?.matched ?? true);
   return {
-    accepted: evaluation.accepted,
-    artifacts: [candidatePath, reportPath],
+    accepted,
+    artifacts: [candidatePath, reportPath, markdownPath, manifestPath],
     report,
   };
 }

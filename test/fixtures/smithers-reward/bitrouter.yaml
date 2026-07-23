@@ -9,7 +9,7 @@ registry:
 providers:
   economy:
     api_base: http://127.0.0.1:45990/v1
-    api_key: local-test
+    api_key: ${FAKE_OPENAI_API_KEY}
     api_protocol:
       - "*": chat_completions
     models:
@@ -19,7 +19,7 @@ providers:
           output_micro_usd_per_token: 1.0
   strong:
     api_base: http://127.0.0.1:45990/v1
-    api_key: local-test
+    api_key: ${FAKE_OPENAI_API_KEY}
     api_protocol:
       - "*": chat_completions
     models:

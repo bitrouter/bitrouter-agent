@@ -14,6 +14,7 @@ export interface SmithersCostPolicy {
     route: string;
     providerId: string;
     modelId: string;
+    authoritativeCloud?: boolean;
   };
 }
 
@@ -320,6 +321,18 @@ function classifiedCharge(
     row.providerId === policy.economy.providerId &&
     row.modelId === policy.economy.modelId
   ) {
+    if (policy.economy.authoritativeCloud === false) {
+      requireStrongEvidence(row);
+      if (
+        row.chargeStatus !== 'computed' ||
+        row.finalChargeMicroUsd === null
+      ) {
+        throw new Error(
+          `local economy usage ${row.requestId} requires computed charge evidence`,
+        );
+      }
+      return { normalized: row.finalChargeMicroUsd, cloud: 0 };
+    }
     const cloud = requireEconomyEvidence(row);
     return { normalized: cloud, cloud };
   }

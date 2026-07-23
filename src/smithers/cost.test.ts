@@ -154,6 +154,24 @@ describe('provider-aware Smithers cost', () => {
     ).toThrow('unexpected provider/model openai/gpt-5.6-sol');
   });
 
+  it('supports explicitly non-Cloud economy fixtures without inventing wallet debit', () => {
+    const localPolicy: SmithersCostPolicy = {
+      ...costPolicy,
+      economy: { ...costPolicy.economy, authoritativeCloud: false },
+    };
+    const local = strongUsage('local-economy');
+    local.provider_id = localPolicy.economy.providerId;
+    local.model_id = localPolicy.economy.modelId;
+    local.final_charge_micro_usd = 80;
+    const summary = summarizeUsage(
+      parseMeteringUsage(jsonl([local])),
+      localPolicy,
+    );
+    expect(summary.normalizedCostMicroUsd).toBe(80);
+    expect(summary.actualCloudDebitMicroUsd).toBe(0);
+    expect(summary.cloudCharges).toEqual([]);
+  });
+
   it('selects the eligible midstream key with greatest normalized spend', () => {
     const decisions = [
       {

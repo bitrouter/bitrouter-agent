@@ -4,6 +4,7 @@ import {
   mkdtemp,
   mkdir,
   readFile,
+  readdir,
   stat,
   writeFile,
 } from 'node:fs/promises';
@@ -15,6 +16,8 @@ import { runSmithersOptimization } from './supervisor';
 const bitrouterBin = process.env.BITROUTER_E2E_BIN;
 const fixture = path.resolve('test/fixtures/smithers-reward');
 let upstream: ChildProcess | undefined;
+const fixtureRequestKey =
+  'smithers|chat_completions|opening|bitrouter-reward-e2e|answer|-|none|small|none|low|low|low|low|medium|medium|';
 
 async function startFakeUpstream(port: number): Promise<void> {
   upstream = spawn(process.execPath, [path.join(fixture, 'fake-openai.mjs')], {
@@ -41,11 +44,13 @@ async function startFakeUpstream(port: number): Promise<void> {
 
 afterAll(() => {
   upstream?.kill('SIGTERM');
+  delete process.env.FAKE_OPENAI_API_KEY;
 });
 
 describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
   it('trains PR #717 policy evidence and accepts a deterministic cheaper lock', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'smithers-reward-e2e-'));
+    process.env.FAKE_OPENAI_API_KEY = 'local-test';
     const source = path.join(root, 'source');
     await mkdir(source);
     const fakePort = Number(process.env.SMITHERS_E2E_UPSTREAM_PORT ?? 45_991);
@@ -70,22 +75,45 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
 
     const result = await runSmithersOptimization({
       workflow: path.join(fixture, 'workflow.tsx'),
-      evaluationCases: path.join(fixture, 'cases.jsonl'),
+      evaluationCases: path.join(fixture, 'evaluation-cases.jsonl'),
+      trainingCases: path.join(fixture, 'training-cases.jsonl'),
       suite: 'reward-e2e',
       outDir: path.join(root, 'artifacts'),
       bitrouterConfig: path.join(source, 'bitrouter.yaml'),
       bitrouterBin: bitrouterBin!,
       smithersBin: path.resolve('node_modules/.bin/smithers'),
       basePort,
+      requestKey: fixtureRequestKey,
+      minEvaluationCases: 4,
+      maxEvaluationCases: 4,
+      costPolicy: {
+        strong: {
+          route: 'strong:strong-model',
+          providerId: 'strong',
+          modelId: 'strong-model',
+          rates: {
+            uncachedInput: 10,
+            cacheRead: 10,
+            cacheWrite: 10,
+            output: 10,
+          },
+        },
+        economy: {
+          route: 'economy:economy-model',
+          providerId: 'economy',
+          modelId: 'economy-model',
+          authoritativeCloud: false,
+        },
+      },
     });
 
     expect(result.accepted).toBe(true);
     expect(result.report.baseline).toMatchObject({
-      passedCount: 20,
+      passedCount: 4,
       costPerSuccessMicroUsd: 1_200,
     });
     expect(result.report.candidate).toMatchObject({
-      passedCount: 20,
+      passedCount: 4,
       costPerSuccessMicroUsd: 120,
     });
     expect(result.report.evaluation).toMatchObject({
@@ -93,6 +121,23 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
       qualityDrop: 0,
       costReduction: 0.9,
       criticalRegressions: [],
+    });
+    expect(result.report).toMatchObject({
+      schemaVersion: 2,
+      evaluationCases: 4,
+      trainingCases: 3,
+      explorationTargetSelection: {
+        strategy: 'explicit',
+        requestKey: fixtureRequestKey,
+      },
+      budget: {
+        maximumMicroUsd: 5_000_000,
+        spentMicroUsd: 0,
+      },
+      candidatePolicy: {
+        lockedTier: 'economy',
+        deterministic: true,
+      },
     });
     const runRoot = path.join(root, 'artifacts', 'smithers-optimization');
     const candidate = await readFile(result.artifacts[0], 'utf8');
@@ -107,9 +152,32 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
     await expect(
       access(path.join(source, 'source-must-not-be-used.db')),
     ).rejects.toMatchObject({ code: 'ENOENT' });
-    await expect(
-      access(path.join(runRoot, 'baseline', '.smithers', 'executions')),
-    ).resolves.toBeUndefined();
+    for (const caseId of ['eval-01', 'eval-02', 'eval-03', 'eval-04']) {
+      await expect(
+        access(
+          path.join(
+            runRoot,
+            'baseline',
+            'public',
+            caseId,
+            '.smithers',
+            'executions',
+          ),
+        ),
+      ).resolves.toBeUndefined();
+      await expect(
+        access(
+          path.join(
+            runRoot,
+            'holdout',
+            'public',
+            caseId,
+            '.smithers',
+            'executions',
+          ),
+        ),
+      ).resolves.toBeUndefined();
+    }
     await expect(
       access(
         path.join(
@@ -120,6 +188,27 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
         ),
       ),
     ).resolves.toBeUndefined();
+    for (const [workspace, label, expectedCount] of [
+      ['baseline', 'baseline', 4],
+      ['training', 'training-001', 3],
+      ['holdout', 'holdout', 4],
+    ] as const) {
+      const shardDirectory = path.join(
+        runRoot,
+        workspace,
+        'private',
+        'case-shards',
+        label,
+      );
+      const shards = (await readdir(shardDirectory)).sort();
+      expect(shards).toHaveLength(expectedCount);
+      for (const shard of shards) {
+        const lines = (await readFile(path.join(shardDirectory, shard), 'utf8'))
+          .split(/\r?\n/)
+          .filter((line) => line.trim());
+        expect(lines).toHaveLength(1);
+      }
+    }
     await expect(
       access(
         path.join(runRoot, 'holdout', 'holdout-evidence', 'run-artifact.json'),
