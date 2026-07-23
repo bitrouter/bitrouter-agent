@@ -8,6 +8,10 @@ import {
   type CandidateThresholds,
   type SmithersPhaseMetrics,
 } from './metrics';
+import {
+  selectCostWeightedExplorationTarget,
+  type SmithersCostPolicy,
+} from './cost';
 import { runProcess, type ProcessOptions, type ProcessResult } from './process';
 import {
   outcomesJsonl,
@@ -33,7 +37,27 @@ export interface SmithersOptimizeConfig {
   maxEvaluationCases?: number;
   processTimeoutMs?: number;
   thresholds?: Partial<CandidateThresholds>;
+  costPolicy?: SmithersCostPolicy;
 }
+
+export const DEFAULT_SMITHERS_COST_POLICY: SmithersCostPolicy = {
+  strong: {
+    route: 'openai-codex:gpt-5.6-sol',
+    providerId: 'openai-codex',
+    modelId: 'gpt-5.6-sol',
+    rates: {
+      uncachedInput: 5,
+      cacheRead: 0.5,
+      cacheWrite: 5,
+      output: 30,
+    },
+  },
+  economy: {
+    route: 'bitrouter:moonshotai/kimi-k2.7-code',
+    providerId: 'bitrouter',
+    modelId: 'moonshotai/kimi-k2.7-code',
+  },
+};
 
 export interface SmithersOptimizationReport {
   schemaVersion: 1;
@@ -461,7 +485,11 @@ export async function runSmithersOptimization(
   );
   const target =
     config.requestKey?.trim() ||
-    selectExplorationTarget(await readFile(baseline.decisionsPath, 'utf8'));
+    selectCostWeightedExplorationTarget(
+      await readFile(baseline.decisionsPath, 'utf8'),
+      baseline.usageJsonl,
+      config.costPolicy ?? DEFAULT_SMITHERS_COST_POLICY,
+    ).requestKey;
 
   const trainingWorkspace = await prepareSmithersWorkspace({
     sourceConfig: config.bitrouterConfig,
@@ -517,8 +545,16 @@ export async function runSmithersOptimization(
     config.minEvaluationCases ?? 20,
     config.maxEvaluationCases ?? 30,
   );
-  const baselineMetrics = phaseMetrics(baseline.report, baseline.usageJsonl);
-  const candidateMetrics = phaseMetrics(holdout.report, holdout.usageJsonl);
+  const baselineMetrics = phaseMetrics(
+    baseline.report,
+    baseline.usageJsonl,
+    config.costPolicy ?? DEFAULT_SMITHERS_COST_POLICY,
+  );
+  const candidateMetrics = phaseMetrics(
+    holdout.report,
+    holdout.usageJsonl,
+    config.costPolicy ?? DEFAULT_SMITHERS_COST_POLICY,
+  );
   const evaluation = evaluateCandidate(
     baselineMetrics,
     candidateMetrics,

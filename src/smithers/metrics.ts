@@ -1,4 +1,11 @@
 import type { SmithersEvalReport } from './report';
+import {
+  parseMeteringUsage,
+  summarizeUsage,
+  type SmithersCostPolicy,
+  type SmithersCostRollup,
+  type SmithersTokenBuckets,
+} from './cost';
 
 export interface SmithersPhaseMetrics {
   caseCount: number;
@@ -9,7 +16,13 @@ export interface SmithersPhaseMetrics {
   meteredRequestCount: number;
   unknownChargeCount: number;
   totalCostMicroUsd: number;
-  costPerSuccessMicroUsd: number;
+  costPerSuccessMicroUsd: number | null;
+  normalizedCostMicroUsd: number;
+  normalizedCostPerSuccessMicroUsd: number | null;
+  actualCloudDebitMicroUsd: number;
+  tokens: SmithersTokenBuckets;
+  byProvider: Record<string, SmithersCostRollup>;
+  byModel: Record<string, SmithersCostRollup>;
 }
 
 export interface CandidateThresholds {
@@ -19,8 +32,9 @@ export interface CandidateThresholds {
 
 export interface CandidateEvaluation {
   accepted: boolean;
+  inconclusive: boolean;
   qualityDrop: number;
-  costReduction: number;
+  costReduction: number | null;
   criticalRegressions: string[];
   failures: string[];
   thresholds: CandidateThresholds;
@@ -31,47 +45,16 @@ const DEFAULT_THRESHOLDS: CandidateThresholds = {
   minCostReduction: 0.2,
 };
 
-function record(value: unknown, line: number): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`metering usage line ${line} must be an object`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function parseCharges(raw: string): number[] {
-  const lines = raw.split(/\r?\n/).filter((line) => line.trim());
-  if (lines.length === 0) throw new Error('metering usage is empty');
-  return lines.map((line, index) => {
-    let decoded: unknown;
-    try {
-      decoded = JSON.parse(line);
-    } catch (error) {
-      throw new Error(
-        `metering usage line ${index + 1} must be valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    const charge = record(decoded, index + 1).final_charge_micro_usd;
-    if (charge === null || charge === undefined) {
-      throw new Error(`metering usage line ${index + 1} has unknown charge`);
-    }
-    if (!Number.isSafeInteger(charge) || (charge as number) < 0) {
-      throw new Error(
-        `metering usage line ${index + 1} final_charge_micro_usd must be a non-negative integer`,
-      );
-    }
-    return charge as number;
-  });
-}
-
 export function phaseMetrics(
   report: SmithersEvalReport,
   meteringUsageJsonl: string,
+  policy: SmithersCostPolicy,
 ): SmithersPhaseMetrics {
-  if (report.summary.passed === 0) {
-    throw new Error('cannot compute cost per success with zero passing cases');
-  }
-  const charges = parseCharges(meteringUsageJsonl);
-  const totalCostMicroUsd = charges.reduce((sum, charge) => sum + charge, 0);
+  const usage = summarizeUsage(parseMeteringUsage(meteringUsageJsonl), policy);
+  const normalizedCostPerSuccessMicroUsd =
+    report.summary.passed > 0
+      ? usage.normalizedCostMicroUsd / report.summary.passed
+      : null;
   const failed = report.results.filter((result) => !result.passed);
   return {
     caseCount: report.summary.total,
@@ -82,10 +65,16 @@ export function phaseMetrics(
       .filter((result) => result.critical)
       .map((result) => result.caseId)
       .sort(),
-    meteredRequestCount: charges.length,
+    meteredRequestCount: usage.requests,
     unknownChargeCount: 0,
-    totalCostMicroUsd,
-    costPerSuccessMicroUsd: totalCostMicroUsd / report.summary.passed,
+    totalCostMicroUsd: usage.normalizedCostMicroUsd,
+    costPerSuccessMicroUsd: normalizedCostPerSuccessMicroUsd,
+    normalizedCostMicroUsd: usage.normalizedCostMicroUsd,
+    normalizedCostPerSuccessMicroUsd,
+    actualCloudDebitMicroUsd: usage.actualCloudDebitMicroUsd,
+    tokens: usage.tokens,
+    byProvider: usage.byProvider,
+    byModel: usage.byModel,
   };
 }
 
@@ -95,12 +84,16 @@ export function evaluateCandidate(
   overrides: Partial<CandidateThresholds> = {},
 ): CandidateEvaluation {
   const thresholds = { ...DEFAULT_THRESHOLDS, ...overrides };
-  if (baseline.costPerSuccessMicroUsd <= 0) {
-    throw new Error('baseline cost per success must be greater than zero');
-  }
   const qualityDrop = baseline.passRate - candidate.passRate;
-  const costReduction =
-    1 - candidate.costPerSuccessMicroUsd / baseline.costPerSuccessMicroUsd;
+  const canCompareCost =
+    baseline.normalizedCostPerSuccessMicroUsd !== null &&
+    baseline.normalizedCostPerSuccessMicroUsd > 0 &&
+    candidate.normalizedCostPerSuccessMicroUsd !== null;
+  const costReduction = canCompareCost
+    ? 1 -
+      candidate.normalizedCostPerSuccessMicroUsd! /
+        baseline.normalizedCostPerSuccessMicroUsd!
+    : null;
   const baselineCriticalFailures = new Set(baseline.criticalFailedCaseIds);
   const criticalRegressions = candidate.criticalFailedCaseIds.filter(
     (caseId) => !baselineCriticalFailures.has(caseId),
@@ -116,13 +109,20 @@ export function evaluateCandidate(
       `critical-case regression: ${criticalRegressions.join(', ')}`,
     );
   }
-  if (costReduction < thresholds.minCostReduction) {
+  if (baseline.passedCount === 0) {
+    failures.push('baseline has zero successful cases');
+  } else if (candidate.passedCount === 0) {
+    failures.push('candidate has zero successful cases');
+  } else if (!canCompareCost) {
+    failures.push('normalized cost per success is not comparable');
+  } else if (costReduction! < thresholds.minCostReduction) {
     failures.push(
-      `cost reduction ${costReduction.toFixed(6)} is below ${thresholds.minCostReduction.toFixed(6)}`,
+      `cost reduction ${costReduction!.toFixed(6)} is below ${thresholds.minCostReduction.toFixed(6)}`,
     );
   }
   return {
     accepted: failures.length === 0,
+    inconclusive: !canCompareCost,
     qualityDrop,
     costReduction,
     criticalRegressions,
