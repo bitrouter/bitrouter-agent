@@ -30,6 +30,7 @@ import {
   parseMeteringUsage,
   pendingEconomyRequestIds,
   selectCostWeightedExplorationTarget,
+  strongUsagePriceOverride,
   summarizeUsage,
   type SmithersCostPolicy,
 } from './cost';
@@ -252,6 +253,7 @@ async function exportUsage(
   workspace: SmithersWorkspace,
   output: string,
   since: Date,
+  costPolicy: SmithersCostPolicy,
 ): Promise<string> {
   await checked(
     'BitRouter metering export',
@@ -267,6 +269,8 @@ async function exportUsage(
       new Date(since.getTime() - 2_000).toISOString(),
       '--until',
       new Date(Date.now() + 2_000).toISOString(),
+      '--impute-price',
+      strongUsagePriceOverride(costPolicy),
     ],
     { timeoutMs: config.processTimeoutMs ?? 120_000 },
   );
@@ -311,7 +315,7 @@ async function reconcileEconomyUsage(
     ],
     { timeoutMs: config.processTimeoutMs ?? 120_000 },
   );
-  return exportUsage(config, workspace, usagePath, since);
+  return exportUsage(config, workspace, usagePath, since, costPolicy);
 }
 
 async function runPhase(
@@ -416,6 +420,7 @@ async function runPhase(
         workspace,
         usagePath,
         startedAt,
+        costPolicy,
       );
       cumulativeUsage = await reconcileEconomyUsage(
         config,
@@ -436,7 +441,13 @@ async function runPhase(
   }
   const report = combineSmithersReports(config.suite, reports);
   await writePrivateFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-  const usageJsonl = await exportUsage(config, workspace, usagePath, startedAt);
+  const usageJsonl = await exportUsage(
+    config,
+    workspace,
+    usagePath,
+    startedAt,
+    costPolicy,
+  );
   const phaseEvidence = { report, tracesPath, decisionsPath, usagePath };
   const evidence = await validatePhaseEvidence(
     config,

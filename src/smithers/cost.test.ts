@@ -4,6 +4,7 @@ import {
   parseMeteringUsage,
   pendingEconomyRequestIds,
   selectCostWeightedExplorationTarget,
+  strongUsagePriceOverride,
   summarizeUsage,
   type SmithersCostPolicy,
 } from './cost';
@@ -111,6 +112,12 @@ function jsonl(rows: Record<string, unknown>[]): string {
 }
 
 describe('provider-aware Smithers cost', () => {
+  it('serializes the frozen strong normalization price for auditable usage export', () => {
+    expect(strongUsagePriceOverride(costPolicy)).toBe(
+      'openai-codex:gpt-5.6-sol=5,0.5,5,30',
+    );
+  });
+
   it('freezes the Cloud receipt validation price without treating it as cash evidence', () => {
     expect(economyReconciliationPriceOverrides(costPolicy)).toEqual([
       'ambient:moonshotai/kimi-k2.7-code=0.84,3.99',

@@ -51,6 +51,22 @@ export const DEFAULT_SMITHERS_COST_POLICY: SmithersCostPolicy = {
   },
 };
 
+export function strongUsagePriceOverride(policy: SmithersCostPolicy): string {
+  const { rates } = policy.strong;
+  const values = [
+    rates.uncachedInput,
+    rates.cacheRead,
+    rates.cacheWrite,
+    rates.output,
+  ];
+  if (values.some((value) => !Number.isFinite(value) || value < 0)) {
+    throw new Error(
+      'strong normalization rates must be non-negative and finite',
+    );
+  }
+  return `${policy.strong.providerId}:${policy.strong.modelId}=${values.join(',')}`;
+}
+
 export function economyReconciliationPriceOverrides(
   policy: SmithersCostPolicy,
 ): string[] {
