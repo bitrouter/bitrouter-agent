@@ -88,10 +88,13 @@ The manifest and every report distinguish:
 - protocol;
 - provider-reported usage origin;
 - registry/pricing version;
-- charge status and settlement receipt when one exists.
+- billing class, charge status, and settlement receipt when one exists.
 
-Any unexpected provider, model substitution, missing usage, or unknown charge
-fails the phase closed.
+Any unexpected provider, model substitution, or missing usage fails the phase
+closed. Economy usage also requires an authoritative request-scoped cloud
+charge. The subscription-backed strong route instead requires complete
+provider-reported token usage plus the pinned normalization table; it is not
+required to invent an upstream receipt that does not exist.
 
 ## Cost semantics
 
@@ -100,7 +103,8 @@ counterfactual API-equivalent metric because the strong provider is a flat-rate
 ChatGPT/Codex subscription and has no per-token invoice.
 
 - Strong usage is normalized with the pinned public/API-equivalent
-  `gpt-5.6-sol` rates: $5/M uncached input, $0.50/M cache read, and $30/M output.
+  `gpt-5.6-sol` rates: $5/M uncached input or cache write, $0.50/M cache read,
+  and $30/M output.
 - Economy usage uses BitRouter Cloud's pinned registry rate and authoritative
   settlement. At design time the registry advertises $0.7125/M uncached input,
   $0.1425/M cache read, and $3/M output for Kimi K2.7 Code; the run manifest's
@@ -114,8 +118,13 @@ For a phase `p`:
 ```text
 normalized_cost_per_success(p) = normalized_total_cost(p) / passed_cases(p)
 normalized_savings = 1 - holdout_cost_per_success / baseline_cost_per_success
-actual_cloud_debit = cloud_balance_before - cloud_balance_after
+actual_cloud_debit = sum(authoritative charges for experiment request ids)
 ```
+
+The before/after wallet balance delta is a reconciliation check, not the source
+of truth: unrelated concurrent account traffic could otherwise be attributed to
+this experiment. A mismatch between request-scoped settlement and wallet delta
+is surfaced and makes the monetary result inconclusive until reconciled.
 
 If a phase has zero successful cases, cost per success is undefined and the
 candidate is inconclusive/rejected rather than reported as an infinite saving.
@@ -262,7 +271,8 @@ The experiment fails closed on:
 
 - provider/model resolution mismatch;
 - missing or duplicated evidence joins;
-- unknown, estimated-only, or unmatched economy charges;
+- unknown, estimated-only, or unmatched economy charges, or a subscription
+  request without complete provider-reported usage for normalization;
 - missing strong usage needed for normalized costing;
 - grader timeout, invalid candidate/test patch application, or score parse
   failure;
