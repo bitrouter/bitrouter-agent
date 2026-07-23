@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseSmithersReport, type SmithersEvalReport } from './report';
@@ -27,6 +28,20 @@ export function safeCaseDirectory(id: string): string {
     throw new Error(`unsafe Smithers case id: ${id}`);
   }
   return safe;
+}
+
+/** Match Smithers' canonical report case-id normalization. */
+export function smithersReportedCaseId(id: string): string {
+  const slug = id
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-');
+  const normalized = slug || 'case';
+  if (normalized.length <= 32) return normalized;
+  const hash = createHash('sha1').update(normalized).digest('hex').slice(0, 8);
+  return `${normalized.slice(0, 23).replace(/-+$/g, '')}-${hash}`;
 }
 
 export function parseSmithersCases(raw: string): SmithersCase[] {
@@ -59,12 +74,18 @@ export function parseSmithersCases(raw: string): SmithersCase[] {
 
   if (rows.length === 0) throw new Error('Smithers cases file is empty');
   const seen = new Set<string>();
+  const reported = new Set<string>();
   for (const row of rows) {
     if (seen.has(row.id)) {
       throw new Error(`duplicate Smithers case id: ${row.id}`);
     }
     safeCaseDirectory(row.id);
+    const reportId = smithersReportedCaseId(row.id);
+    if (reported.has(reportId)) {
+      throw new Error(`Smithers report case id collision: ${reportId}`);
+    }
     seen.add(row.id);
+    reported.add(reportId);
   }
   return rows;
 }

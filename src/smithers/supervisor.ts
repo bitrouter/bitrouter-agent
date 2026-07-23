@@ -5,6 +5,7 @@ import {
   combineSmithersReports,
   materializeCaseShards,
   parseSmithersCases,
+  smithersReportedCaseId,
 } from './cases';
 import { CloudBudget, type CloudBudgetSnapshot } from './budget';
 import {
@@ -403,7 +404,7 @@ async function runPhase(
       );
       if (
         report.summary.total !== 1 ||
-        report.results[0]?.caseId !== shard.caseId
+        report.results[0]?.caseId !== smithersReportedCaseId(shard.caseId)
       ) {
         throw new Error(
           `Smithers ${phase} case report does not match shard ${shard.caseId}`,

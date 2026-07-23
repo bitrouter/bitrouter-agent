@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { excludeSmithersRuntimeFromGit } from './operational-files';
 
 export interface PublicInstance extends Record<string, unknown> {
   instance_id: string;
@@ -96,7 +97,9 @@ const officialPrompts = (await import(
 
 /** Call the pinned Smithers repo materializer with only public instance data. */
 export function prepareRepo(instance: PublicInstance) {
-  return officialHarness.prepareRepo(instance);
+  const prepared = officialHarness.prepareRepo(instance);
+  excludeSmithersRuntimeFromGit(prepared.workdir);
+  return prepared;
 }
 
 /** Capture the agent's current checkout through the pinned official helper. */

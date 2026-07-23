@@ -103,11 +103,15 @@ function expectedOutput(): Record<string, unknown> {
   return {
     status: 'finished',
     outputContains: {
-      resolved: 1,
-      all_p2p_pass: true,
-      candidate_applied: true,
-      testpatch_applied: true,
-      timed_out: false,
+      score: [
+        {
+          resolved: 1,
+          all_p2p_pass: true,
+          candidate_applied: true,
+          testpatch_applied: true,
+          timed_out: false,
+        },
+      ],
     },
   };
 }

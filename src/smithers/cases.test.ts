@@ -7,6 +7,7 @@ import {
   materializeCaseShards,
   parseSmithersCases,
   safeCaseDirectory,
+  smithersReportedCaseId,
 } from './cases';
 
 const rawCases = [
@@ -23,6 +24,16 @@ const rawCases = [
 ].join('\n');
 
 describe('Smithers case isolation', () => {
+  it('matches Smithers report case-id normalization exactly', () => {
+    expect(smithersReportedCaseId('iterative__dvc_1.0.0b6_1.0.0')).toBe(
+      'iterative__dvc_1-0-0b6_1-0-0',
+    );
+    expect(smithersReportedCaseId('  A...B  ')).toBe('a-b');
+    expect(smithersReportedCaseId('x'.repeat(40))).toBe(
+      'xxxxxxxxxxxxxxxxxxxxxxx-47372a7b',
+    );
+  });
+
   it('preserves source order and rejects duplicate case ids', () => {
     expect(parseSmithersCases(`${rawCases}\n`).map((row) => row.id)).toEqual([
       'b/c',
@@ -31,6 +42,14 @@ describe('Smithers case isolation', () => {
     expect(() =>
       parseSmithersCases(`${rawCases}\n${rawCases.split('\n')[0]}\n`),
     ).toThrow('duplicate Smithers case id: b/c');
+    expect(() =>
+      parseSmithersCases(
+        [
+          JSON.stringify({ id: 'a.b', input: {}, expected: {} }),
+          JSON.stringify({ id: 'a-b', input: {}, expected: {} }),
+        ].join('\n'),
+      ),
+    ).toThrow('Smithers report case id collision: a-b');
   });
 
   it('emits deterministic private one-case shards', async () => {

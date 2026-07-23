@@ -54,6 +54,21 @@ describe('SWE-EVO dataset preparation', () => {
       expect(publicCases).not.toContain('"patch"');
       expect(publicCases).toContain('"resolved":1');
       expect(publicCases).toContain('"all_p2p_pass":true');
+      const firstCase = JSON.parse(publicCases.trim().split('\n')[0]!);
+      expect(firstCase.expected).toEqual({
+        status: 'finished',
+        outputContains: {
+          score: [
+            {
+              resolved: 1,
+              all_p2p_pass: true,
+              candidate_applied: true,
+              testpatch_applied: true,
+              timed_out: false,
+            },
+          ],
+        },
+      });
     }
 
     expect(await readdir(path.join(out, 'private', 'instances'))).toHaveLength(
