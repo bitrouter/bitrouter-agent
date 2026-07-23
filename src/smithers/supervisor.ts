@@ -910,7 +910,9 @@ export async function runSmithersOptimization(
     markdownPath,
     renderSmithersOptimizationMarkdown(report),
   );
-  await scanArtifactTreeForSecrets(runRoot);
+  await scanArtifactTreeForSecrets(runRoot, {
+    excludeBenchmarkWorktrees: true,
+  });
   const accepted =
     evaluation.accepted &&
     budget.snapshot().overshootMicroUsd === 0 &&

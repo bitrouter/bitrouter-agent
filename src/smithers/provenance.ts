@@ -147,10 +147,19 @@ function secretRules(text: string): string[] {
 
 export async function scanArtifactTreeForSecrets(
   root: string,
+  options: { excludeBenchmarkWorktrees?: boolean } = {},
 ): Promise<{ filesScanned: number }> {
   const files = await listTree(path.resolve(root));
   let filesScanned = 0;
   for (const file of files) {
+    const segments = file.relative.split(/[\\/]/);
+    const isBenchmarkWorktree = segments.some(
+      (segment, index) =>
+        (segment === 'public' || segment === 'private') &&
+        index > 0 &&
+        ['baseline', 'training', 'holdout'].includes(segments[index - 1]!),
+    );
+    if (options.excludeBenchmarkWorktrees && isBenchmarkWorktree) continue;
     const contents = await readFile(file.absolute);
     if (contents.includes(0)) continue;
     filesScanned += 1;

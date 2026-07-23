@@ -101,6 +101,30 @@ describe('Smithers experiment provenance', () => {
     });
   });
 
+  it('excludes benchmark worktrees but still scans generated artifacts', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'smithers-artifacts-'));
+    const publicTree = path.join(root, 'baseline', 'public', 'fixture-repo');
+    await mkdir(publicTree, { recursive: true });
+    await writeFile(
+      path.join(publicTree, 'source.py'),
+      'payload = {"secret": "ordinary-domain-field"}\n',
+    );
+    await writeFile(path.join(root, 'optimization-report.json'), '{}\n');
+
+    await expect(scanArtifactTreeForSecrets(root)).rejects.toThrow(
+      'json-secret-field',
+    );
+    await expect(
+      scanArtifactTreeForSecrets(root, { excludeBenchmarkWorktrees: true }),
+    ).resolves.toEqual({ filesScanned: 1 });
+
+    const trace = path.join(root, 'baseline', 'baseline-traces.jsonl');
+    await writeFile(trace, '{"access_token":"not-a-real-token"}\n');
+    await expect(
+      scanArtifactTreeForSecrets(root, { excludeBenchmarkWorktrees: true }),
+    ).rejects.toThrow('baseline-traces.jsonl');
+  });
+
   it('rejects symlinks instead of hashing content outside the admitted tree', async () => {
     if (process.platform === 'win32') return;
     const root = await mkdtemp(path.join(tmpdir(), 'smithers-provenance-'));
