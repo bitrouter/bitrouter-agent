@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   assertComparableEvaluationSet,
+  filterUsageForTraces,
   runSmithersOptimization,
   selectExplorationTarget,
   validatePhaseEvidence,
@@ -123,6 +124,29 @@ describe('run directory admission', () => {
 });
 
 describe('phase evidence validation', () => {
+  it('projects overlapping time-window usage onto exact trace request ids', () => {
+    const traces = [{ id: 'current-1' }, { id: 'current-2' }]
+      .map((row) => JSON.stringify(row))
+      .join('\n');
+    const usage = [
+      { request_id: 'previous' },
+      { request_id: 'current-1' },
+      { request_id: 'current-2' },
+    ]
+      .map((row) => JSON.stringify(row))
+      .join('\n');
+
+    expect(filterUsageForTraces(`${usage}\n`, `${traces}\n`)).toBe(
+      `${JSON.stringify({ request_id: 'current-1' })}\n${JSON.stringify({ request_id: 'current-2' })}\n`,
+    );
+    expect(() =>
+      filterUsageForTraces(
+        `${JSON.stringify({ request_id: 'current-1' })}\n`,
+        `${traces}\n`,
+      ),
+    ).toThrow('trace request ids missing metering usage: current-2');
+  });
+
   it('fails closed when the BitRouter integrity validator rejects missing usage', async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'smithers-evidence-'));
     const bitrouterBin = path.join(directory, 'fake-bitrouter');

@@ -128,6 +128,72 @@ function object(value: unknown, name: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function jsonlObjects(raw: string, name: string): Record<string, unknown>[] {
+  return raw
+    .split(/\r?\n/)
+    .filter((line) => line.trim())
+    .map((line, index) => {
+      let decoded: unknown;
+      try {
+        decoded = JSON.parse(line);
+      } catch (error) {
+        throw new Error(
+          `${name} line ${index + 1} must be valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      return object(decoded, `${name} line ${index + 1}`);
+    });
+}
+
+/** Project a cumulative DB export onto the exact current trace request set. */
+export function filterUsageForTraces(
+  usageRaw: string,
+  tracesRaw: string,
+): string {
+  const traces = jsonlObjects(tracesRaw, 'workflow trace');
+  const traceIds: string[] = [];
+  const seenTraceIds = new Set<string>();
+  for (const [index, trace] of traces.entries()) {
+    if (typeof trace.id !== 'string' || !trace.id.trim()) {
+      throw new Error(`workflow trace line ${index + 1} id must be non-empty`);
+    }
+    if (seenTraceIds.has(trace.id)) {
+      throw new Error(`duplicate workflow trace request id: ${trace.id}`);
+    }
+    seenTraceIds.add(trace.id);
+    traceIds.push(trace.id);
+  }
+  if (!traceIds.length) throw new Error('workflow traces are empty');
+
+  const usageById = new Map<string, Record<string, unknown>>();
+  for (const [index, usage] of jsonlObjects(
+    usageRaw,
+    'metering usage',
+  ).entries()) {
+    if (typeof usage.request_id !== 'string' || !usage.request_id.trim()) {
+      throw new Error(
+        `metering usage line ${index + 1} request_id must be non-empty`,
+      );
+    }
+    if (usageById.has(usage.request_id)) {
+      throw new Error(`duplicate metering request id: ${usage.request_id}`);
+    }
+    usageById.set(usage.request_id, usage);
+  }
+
+  const missing = traceIds.filter((requestId) => !usageById.has(requestId));
+  if (missing.length) {
+    throw new Error(
+      `trace request ids missing metering usage: ${missing.join(',')}`,
+    );
+  }
+  return (
+    traceIds
+      .map((requestId) => JSON.stringify(usageById.get(requestId)))
+      .join('\n') + (traceIds.length ? '\n' : '')
+  );
+}
+
 function decisionRows(raw: string): Record<string, unknown>[] {
   const lines = raw.split(/\r?\n/).filter((line) => line.trim());
   return lines.map((line, index) => {
@@ -341,6 +407,14 @@ async function runPhase(
   );
   const reports: SmithersEvalReport[] = [];
   const startedAt = new Date();
+  const projectUsage = async (usageJsonl: string): Promise<string> => {
+    const projected = filterUsageForTraces(
+      usageJsonl,
+      await readFile(tracesPath, 'utf8'),
+    );
+    await writePrivateFile(usagePath, projected);
+    return projected;
+  };
   const daemonEnv: NodeJS.ProcessEnv = {
     ...process.env,
     BITROUTER_POLICY_DECISION_JSONL: decisionsPath,
@@ -415,12 +489,8 @@ async function runPhase(
         );
       }
       reports.push(report);
-      let cumulativeUsage = await exportUsage(
-        config,
-        workspace,
-        usagePath,
-        startedAt,
-        costPolicy,
+      let cumulativeUsage = await projectUsage(
+        await exportUsage(config, workspace, usagePath, startedAt, costPolicy),
       );
       cumulativeUsage = await reconcileEconomyUsage(
         config,
@@ -430,6 +500,7 @@ async function runPhase(
         startedAt,
         costPolicy,
       );
+      cumulativeUsage = await projectUsage(cumulativeUsage);
       const usageSummary = summarizeUsage(
         parseMeteringUsage(cumulativeUsage),
         costPolicy,
@@ -441,12 +512,8 @@ async function runPhase(
   }
   const report = combineSmithersReports(config.suite, reports);
   await writePrivateFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-  const usageJsonl = await exportUsage(
-    config,
-    workspace,
-    usagePath,
-    startedAt,
-    costPolicy,
+  const usageJsonl = await projectUsage(
+    await exportUsage(config, workspace, usagePath, startedAt, costPolicy),
   );
   const phaseEvidence = { report, tracesPath, decisionsPath, usagePath };
   const evidence = await validatePhaseEvidence(
@@ -504,10 +571,10 @@ async function applyTrainingReward(
   config: SmithersOptimizeConfig,
   workspace: SmithersWorkspace,
   phase: PhaseResult,
-  episode: number,
+  label: string,
 ): Promise<void> {
   await checked(
-    `BitRouter reward feedback episode ${episode}`,
+    `BitRouter reward feedback ${label}`,
     config.bitrouterBin,
     [
       'workflow-state',
@@ -672,19 +739,25 @@ export async function runSmithersOptimization(
     port: basePort + 1,
     exploreEnabled: true,
   });
+  const trainingShards = await materializeCaseShards(
+    trainingCasesPath,
+    path.join(trainingWorkspace.shardsRoot, 'training-inputs'),
+  );
   for (let episode = 1; episode <= episodes; episode += 1) {
-    const label = `training-${String(episode).padStart(3, '0')}`;
-    const training = await runPhase(
-      config,
-      trainingWorkspace,
-      'training',
-      trainingCasesPath,
-      label,
-      budget,
-      costPolicy,
-      target,
-    );
-    await applyTrainingReward(config, trainingWorkspace, training, episode);
+    for (const [index, shard] of trainingShards.entries()) {
+      const label = `training-${String(episode).padStart(3, '0')}-case-${String(index + 1).padStart(3, '0')}`;
+      const training = await runPhase(
+        config,
+        trainingWorkspace,
+        'training',
+        shard.path,
+        label,
+        budget,
+        costPolicy,
+        target,
+      );
+      await applyTrainingReward(config, trainingWorkspace, training, label);
+    }
   }
 
   const candidatePath = path.join(runRoot, 'policy-candidate.yaml');

@@ -190,7 +190,6 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
     ).resolves.toBeUndefined();
     for (const [workspace, label, expectedCount] of [
       ['baseline', 'baseline', 4],
-      ['training', 'training-001', 3],
       ['holdout', 'holdout', 4],
     ] as const) {
       const shardDirectory = path.join(
@@ -208,6 +207,23 @@ describe.skipIf(!bitrouterBin)('Smithers reward optimizer real E2E', () => {
           .filter((line) => line.trim());
         expect(lines).toHaveLength(1);
       }
+    }
+    for (const index of [1, 2, 3]) {
+      const label = `training-001-case-${String(index).padStart(3, '0')}`;
+      const shards = await readdir(
+        path.join(runRoot, 'training', 'private', 'case-shards', label),
+      );
+      expect(shards).toHaveLength(1);
+      await expect(
+        access(
+          path.join(
+            runRoot,
+            'training',
+            `${label}-evidence`,
+            'run-artifact.json',
+          ),
+        ),
+      ).resolves.toBeUndefined();
     }
     await expect(
       access(
