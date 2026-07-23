@@ -196,7 +196,11 @@ export function resolveSmithersOptimizeConfig(
         ),
       },
     },
-    economy: economyRoute,
+    economy: {
+      ...economyRoute,
+      reconciliationRates:
+        DEFAULT_SMITHERS_COST_POLICY.economy.reconciliationRates,
+    },
   };
   const provenancePaths = stringArray(argv['smithers-provenance-path']).map(
     (entry) => path.resolve(base.installDir, entry),

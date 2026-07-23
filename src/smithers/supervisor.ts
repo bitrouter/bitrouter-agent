@@ -1,4 +1,5 @@
 import { chmod, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {
   combineSmithersReports,
@@ -12,7 +13,7 @@ import {
 } from './candidate';
 import {
   readCloudBalance,
-  reconcileCloudBalance,
+  waitForCloudBalanceReconciliation,
   type CloudBalanceReconciliation,
 } from './cloud';
 import {
@@ -24,7 +25,9 @@ import {
 } from './metrics';
 import {
   DEFAULT_SMITHERS_COST_POLICY,
+  economyReconciliationPriceOverrides,
   parseMeteringUsage,
+  pendingEconomyRequestIds,
   selectCostWeightedExplorationTarget,
   summarizeUsage,
   type SmithersCostPolicy,
@@ -68,6 +71,7 @@ export interface SmithersOptimizeConfig {
   provenancePaths?: string[];
   cloudBudgetMicroUsd?: number;
   cloudCaseBoundMicroUsd?: number;
+  cloudCredentialsFile?: string;
 }
 
 export interface SmithersOptimizationReport {
@@ -268,6 +272,47 @@ async function exportUsage(
   return readFile(output, 'utf8');
 }
 
+function defaultCloudCredentialsFile(): string {
+  const dataRoot = process.env.XDG_DATA_HOME?.trim()
+    ? path.resolve(process.env.XDG_DATA_HOME)
+    : path.join(os.homedir(), '.local', 'share');
+  return path.join(dataRoot, 'bitrouter', 'account-credentials.json');
+}
+
+async function reconcileEconomyUsage(
+  config: SmithersOptimizeConfig,
+  workspace: SmithersWorkspace,
+  usageRaw: string,
+  usagePath: string,
+  since: Date,
+  costPolicy: SmithersCostPolicy,
+): Promise<string> {
+  if (costPolicy.economy.authoritativeCloud === false) return usageRaw;
+  const requestIds = pendingEconomyRequestIds(usageRaw, costPolicy);
+  if (!requestIds.length) return usageRaw;
+  await checked(
+    'BitRouter economy metering reconciliation',
+    config.bitrouterBin,
+    [
+      'workflow-state',
+      'reconcile-metering',
+      '--database-url',
+      `sqlite://${workspace.databasePath}`,
+      '--credentials-file',
+      path.resolve(
+        config.cloudCredentialsFile ?? defaultCloudCredentialsFile(),
+      ),
+      ...economyReconciliationPriceOverrides(costPolicy).flatMap((price) => [
+        '--price',
+        price,
+      ]),
+      ...requestIds.flatMap((requestId) => ['--request-id', requestId]),
+    ],
+    { timeoutMs: config.processTimeoutMs ?? 120_000 },
+  );
+  return exportUsage(config, workspace, usagePath, since);
+}
+
 async function runPhase(
   config: SmithersOptimizeConfig,
   workspace: SmithersWorkspace,
@@ -365,11 +410,19 @@ async function runPhase(
         );
       }
       reports.push(report);
-      const cumulativeUsage = await exportUsage(
+      let cumulativeUsage = await exportUsage(
         config,
         workspace,
         usagePath,
         startedAt,
+      );
+      cumulativeUsage = await reconcileEconomyUsage(
+        config,
+        workspace,
+        cumulativeUsage,
+        usagePath,
+        startedAt,
+        costPolicy,
       );
       const usageSummary = summarizeUsage(
         parseMeteringUsage(cumulativeUsage),
@@ -680,17 +733,13 @@ export async function runSmithersOptimization(
     candidateMetrics,
     config.thresholds,
   );
-  const balanceAfter = authoritativeCloud
-    ? await readCloudBalance(config.bitrouterBin)
+  const cloudBalance = balanceBefore
+    ? await waitForCloudBalanceReconciliation({
+        beforeBalanceMicroUsd: balanceBefore.balanceMicroUsd,
+        requestScopedDebitMicroUsd: budget.spentMicroUsd,
+        readBalance: () => readCloudBalance(config.bitrouterBin),
+      })
     : undefined;
-  const cloudBalance =
-    balanceBefore && balanceAfter
-      ? reconcileCloudBalance({
-          beforeBalanceMicroUsd: balanceBefore.balanceMicroUsd,
-          afterBalanceMicroUsd: balanceAfter.balanceMicroUsd,
-          requestScopedDebitMicroUsd: budget.spentMicroUsd,
-        })
-      : undefined;
   const manifestPath = path.join(runRoot, 'experiment-manifest.json');
   const provenanceInputs = [
     { label: 'workflow', path: config.workflow },
@@ -732,6 +781,7 @@ export async function runSmithersOptimization(
       strongRoute: costPolicy.strong.route,
       economyRoute: costPolicy.economy.route,
       strongRates: costPolicy.strong.rates,
+      economyReconciliationRates: costPolicy.economy.reconciliationRates,
       evaluationCases: baseline.report.summary.total,
       trainingCases: trainingCaseCount,
       budget: budget.snapshot(),

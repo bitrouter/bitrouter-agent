@@ -4,11 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   readCloudBalance,
-  reconcileCloudBalance,
+  waitForCloudBalanceReconciliation,
 } from '../../src/smithers/cloud';
 import {
   DEFAULT_SMITHERS_COST_POLICY,
+  economyReconciliationPriceOverrides,
   parseMeteringUsage,
+  pendingEconomyRequestIds,
   summarizeUsage,
 } from '../../src/smithers/cost';
 import { runProcess } from '../../src/smithers/process';
@@ -88,8 +90,19 @@ async function completion(baseUrl: string, model: string): Promise<string> {
     },
     body: JSON.stringify({
       model,
-      messages: [{ role: 'user', content: 'Reply with only OK.' }],
-      max_tokens: 16,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'This is a protocol probe. Output exactly the two ASCII uppercase letters OK and nothing else.',
+        },
+        { role: 'user', content: 'Reply with only OK.' },
+      ],
+      max_tokens:
+        model === DEFAULT_SMITHERS_COST_POLICY.economy.route ? 128 : 16,
+      ...(model === DEFAULT_SMITHERS_COST_POLICY.economy.route
+        ? { temperature: 0 }
+        : {}),
       stream: false,
     }),
     signal: AbortSignal.timeout(120_000),
@@ -182,12 +195,9 @@ async function main(): Promise<void> {
     usagePath,
     startedAt,
   );
-  let rows = parseMeteringUsage(usageRaw);
-  const pendingEconomy = rows.filter(
-    (row) =>
-      row.providerId === DEFAULT_SMITHERS_COST_POLICY.economy.providerId &&
-      row.modelId === DEFAULT_SMITHERS_COST_POLICY.economy.modelId &&
-      row.reconciliationStatus !== 'computed',
+  const pendingEconomy = pendingEconomyRequestIds(
+    usageRaw,
+    DEFAULT_SMITHERS_COST_POLICY,
   );
   if (pendingEconomy.length) {
     await checked('metering reconciliation', args.bitrouterBin, [
@@ -197,7 +207,10 @@ async function main(): Promise<void> {
       `sqlite://${workspace.databasePath}`,
       '--credentials-file',
       defaultCloudCredentialsPath(),
-      ...pendingEconomy.flatMap((row) => ['--request-id', row.requestId]),
+      ...economyReconciliationPriceOverrides(
+        DEFAULT_SMITHERS_COST_POLICY,
+      ).flatMap((price) => ['--price', price]),
+      ...pendingEconomy.flatMap((requestId) => ['--request-id', requestId]),
     ]);
     usageRaw = await exportUsage(
       args,
@@ -205,33 +218,36 @@ async function main(): Promise<void> {
       usagePath,
       startedAt,
     );
-    rows = parseMeteringUsage(usageRaw);
   }
+  const rows = parseMeteringUsage(usageRaw);
   const usage = summarizeUsage(rows, DEFAULT_SMITHERS_COST_POLICY);
   if (rows.length !== 2)
     throw new Error(`provider smoke requires 2 usage rows; got ${rows.length}`);
-  const exactPairs = rows
-    .map((row) => `${row.providerId}:${row.modelId}`)
-    .sort();
-  const expectedPairs = [
-    DEFAULT_SMITHERS_COST_POLICY.strong.route,
-    DEFAULT_SMITHERS_COST_POLICY.economy.route,
-  ].sort();
-  if (JSON.stringify(exactPairs) !== JSON.stringify(expectedPairs)) {
-    throw new Error(
-      `provider smoke returned unexpected routes: ${exactPairs.join(', ')}`,
-    );
+  const strongRow = rows.find(
+    (row) =>
+      row.providerId === DEFAULT_SMITHERS_COST_POLICY.strong.providerId &&
+      row.modelId === DEFAULT_SMITHERS_COST_POLICY.strong.modelId,
+  );
+  const economyRow = rows.find(
+    (row) =>
+      row.modelId === DEFAULT_SMITHERS_COST_POLICY.economy.modelId &&
+      Object.hasOwn(
+        DEFAULT_SMITHERS_COST_POLICY.economy.reconciliationRates ?? {},
+        row.providerId,
+      ),
+  );
+  if (!strongRow || !economyRow) {
+    throw new Error('provider smoke returned unexpected metering identities');
   }
   if (usage.actualCloudDebitMicroUsd >= 1_000_000) {
     throw new Error(
       'provider smoke Cloud debit reached the $1 pilot checkpoint',
     );
   }
-  const balanceAfter = await readCloudBalance(args.bitrouterBin);
-  const reconciliation = reconcileCloudBalance({
+  const reconciliation = await waitForCloudBalanceReconciliation({
     beforeBalanceMicroUsd: balanceBefore.balanceMicroUsd,
-    afterBalanceMicroUsd: balanceAfter.balanceMicroUsd,
     requestScopedDebitMicroUsd: usage.actualCloudDebitMicroUsd,
+    readBalance: () => readCloudBalance(args.bitrouterBin),
   });
   const summaryPath = path.join(args.out, 'summary.json');
   await writeFile(

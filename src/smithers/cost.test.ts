@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  economyReconciliationPriceOverrides,
   parseMeteringUsage,
+  pendingEconomyRequestIds,
   selectCostWeightedExplorationTarget,
   summarizeUsage,
   type SmithersCostPolicy,
@@ -22,6 +24,10 @@ export const costPolicy = {
     route: 'bitrouter:moonshotai/kimi-k2.7-code',
     providerId: 'bitrouter',
     modelId: 'moonshotai/kimi-k2.7-code',
+    reconciliationRates: {
+      ambient: { uncachedInput: 0.84, output: 3.99 },
+      bitrouter: { uncachedInput: 0.7125, output: 3 },
+    },
   },
 } satisfies SmithersCostPolicy;
 
@@ -105,6 +111,23 @@ function jsonl(rows: Record<string, unknown>[]): string {
 }
 
 describe('provider-aware Smithers cost', () => {
+  it('freezes the Cloud receipt validation price without treating it as cash evidence', () => {
+    expect(economyReconciliationPriceOverrides(costPolicy)).toEqual([
+      'ambient:moonshotai/kimi-k2.7-code=0.84,3.99',
+      'bitrouter:moonshotai/kimi-k2.7-code=0.7125,3',
+    ]);
+  });
+
+  it('selects pending Cloud ids before authoritative buckets replace inconsistent provider usage', () => {
+    const pending = economyUsage('pending-request');
+    pending.reconciliation_status = 'pending';
+    pending.uncached_input_tokens = 0;
+    pending.reasoning_tokens = 64;
+    expect(pendingEconomyRequestIds(jsonl([pending]), costPolicy)).toEqual([
+      'pending-request',
+    ]);
+  });
+
   it('normalizes subscription tokens and uses authoritative economy settlement', () => {
     const summary = summarizeUsage(
       parseMeteringUsage(
@@ -130,6 +153,20 @@ describe('provider-aware Smithers cost', () => {
     expect(summary.cloudCharges).toEqual([
       { requestId: 'economy-request', actualCloudDebitMicroUsd: 80 },
     ]);
+  });
+
+  it('accepts a frozen Cloud settlement provider behind the exact bitrouter route', () => {
+    const ambient = economyUsage('ambient-request', 80);
+    ambient.provider_id = 'ambient';
+    (ambient.authoritative_receipt as Record<string, unknown>).provider_id =
+      'ambient';
+    expect(
+      summarizeUsage(parseMeteringUsage(jsonl([ambient])), costPolicy),
+    ).toMatchObject({
+      normalizedCostMicroUsd: 80,
+      actualCloudDebitMicroUsd: 80,
+      byProvider: { ambient: { requests: 1 } },
+    });
   });
 
   it('rejects inconsistent or non-authoritative Cloud evidence', () => {

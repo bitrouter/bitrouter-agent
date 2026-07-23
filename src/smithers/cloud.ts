@@ -105,3 +105,35 @@ export function reconcileCloudBalance(input: {
     matched: differenceMicroUsd === 0,
   };
 }
+
+export async function waitForCloudBalanceReconciliation(input: {
+  beforeBalanceMicroUsd: number;
+  requestScopedDebitMicroUsd: number;
+  readBalance: () => Promise<CloudBalanceSnapshot>;
+  timeoutMs?: number;
+  pollIntervalMs?: number;
+}): Promise<CloudBalanceReconciliation> {
+  const timeoutMs = input.timeoutMs ?? 60_000;
+  const pollIntervalMs = input.pollIntervalMs ?? 1_000;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 0) {
+    throw new Error(
+      'Cloud balance wait timeout must be a non-negative integer',
+    );
+  }
+  if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1) {
+    throw new Error('Cloud balance poll interval must be a positive integer');
+  }
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const balance = await input.readBalance();
+    const reconciliation = reconcileCloudBalance({
+      beforeBalanceMicroUsd: input.beforeBalanceMicroUsd,
+      afterBalanceMicroUsd: balance.balanceMicroUsd,
+      requestScopedDebitMicroUsd: input.requestScopedDebitMicroUsd,
+    });
+    if (reconciliation.matched || Date.now() >= deadline) {
+      return reconciliation;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+  }
+}

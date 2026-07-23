@@ -15,6 +15,16 @@ export interface SmithersCostPolicy {
     providerId: string;
     modelId: string;
     authoritativeCloud?: boolean;
+    /** Frozen rates used only to validate an authoritative Cloud receipt. */
+    reconciliationRates?: Record<
+      string,
+      {
+        uncachedInput: number;
+        cacheRead?: number;
+        cacheWrite?: number;
+        output: number;
+      }
+    >;
   };
 }
 
@@ -34,8 +44,42 @@ export const DEFAULT_SMITHERS_COST_POLICY: SmithersCostPolicy = {
     route: 'bitrouter:moonshotai/kimi-k2.7-code',
     providerId: 'bitrouter',
     modelId: 'moonshotai/kimi-k2.7-code',
+    reconciliationRates: {
+      ambient: { uncachedInput: 0.84, output: 3.99 },
+      bitrouter: { uncachedInput: 0.7125, output: 3 },
+    },
   },
 };
+
+export function economyReconciliationPriceOverrides(
+  policy: SmithersCostPolicy,
+): string[] {
+  const byProvider = policy.economy.reconciliationRates;
+  if (!byProvider || !Object.keys(byProvider).length) {
+    throw new Error('economy reconciliation rates are required');
+  }
+  return Object.entries(byProvider)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([providerId, rates]) => {
+      const values = [rates.uncachedInput, rates.output];
+      const hasCacheRead = rates.cacheRead !== undefined;
+      const hasCacheWrite = rates.cacheWrite !== undefined;
+      if (hasCacheRead !== hasCacheWrite) {
+        throw new Error(
+          'economy cache read/write reconciliation rates must be set together',
+        );
+      }
+      if (hasCacheRead && hasCacheWrite) {
+        values.splice(1, 0, rates.cacheRead!, rates.cacheWrite!);
+      }
+      if (values.some((value) => !Number.isFinite(value) || value < 0)) {
+        throw new Error(
+          'economy reconciliation rates must be non-negative and finite',
+        );
+      }
+      return `${providerId}:${policy.economy.modelId}=${values.join(',')}`;
+    });
+}
 
 export interface SmithersTokenBuckets {
   uncachedInput: number;
@@ -102,6 +146,50 @@ function nonEmptyString(value: unknown, name: string): string {
     throw new Error(`${name} must be a non-empty string`);
   }
   return value.trim();
+}
+
+/**
+ * Select Cloud requests that need settlement without trusting provisional
+ * provider token buckets. The authoritative receipt replaces those buckets
+ * before strict metering parsing and cost calculation.
+ */
+export function pendingEconomyRequestIds(
+  raw: string,
+  policy: SmithersCostPolicy,
+): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const [index, line] of raw
+    .split(/\r?\n/)
+    .filter((entry) => entry.trim())
+    .entries()) {
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(line);
+    } catch (error) {
+      throw new Error(
+        `metering usage line ${index + 1} must be valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    const row = object(decoded, `metering usage line ${index + 1}`);
+    if (
+      row.provider_id !== policy.economy.providerId ||
+      row.model_id !== policy.economy.modelId ||
+      row.reconciliation_status === 'computed'
+    ) {
+      continue;
+    }
+    const requestId = nonEmptyString(
+      row.request_id,
+      `metering usage line ${index + 1} request_id`,
+    );
+    if (seen.has(requestId)) {
+      throw new Error(`duplicate metering request id: ${requestId}`);
+    }
+    seen.add(requestId);
+    ids.push(requestId);
+  }
+  return ids;
 }
 
 function nonNegativeInteger(value: unknown, name: string): number {
@@ -318,8 +406,10 @@ function classifiedCharge(
     return { normalized: normalizedStrongCharge(row, policy), cloud: 0 };
   }
   if (
-    row.providerId === policy.economy.providerId &&
-    row.modelId === policy.economy.modelId
+    row.modelId === policy.economy.modelId &&
+    ((policy.economy.authoritativeCloud === false &&
+      row.providerId === policy.economy.providerId) ||
+      Object.hasOwn(policy.economy.reconciliationRates ?? {}, row.providerId))
   ) {
     if (policy.economy.authoritativeCloud === false) {
       requireStrongEvidence(row);

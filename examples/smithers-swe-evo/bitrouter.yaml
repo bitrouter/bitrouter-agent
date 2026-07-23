@@ -5,7 +5,9 @@ database:
   url: sqlite://./source-must-not-be-used.db
 inherit_defaults: true
 providers:
-  openai-codex: {}
+  openai-codex:
+    api_protocol:
+      - "*": responses
   bitrouter: {}
 presets:
   smithers:

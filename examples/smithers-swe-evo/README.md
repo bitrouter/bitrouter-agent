@@ -44,8 +44,9 @@ pnpm exec tsx examples/smithers-swe-evo/verify-gold.ts \
   --data .local/smithers-swe-evo/private
 ```
 
-The provider smoke sends one `max_tokens: 16` request to each exact model and
-requires request-scoped Kimi settlement to reconcile with the wallet delta:
+The provider smoke sends one bounded request to each exact model (16 tokens for
+Codex and 128 for reasoning-first Kimi) and requires request-scoped Kimi
+settlement to reconcile with the wallet delta:
 
 ```bash
 pnpm exec tsx examples/smithers-swe-evo/smoke-models.ts \

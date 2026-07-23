@@ -117,6 +117,10 @@ describe('resolveSmithersOptimizeConfig', () => {
           route: 'bitrouter:moonshotai/kimi-k2.7-code',
           providerId: 'bitrouter',
           modelId: 'moonshotai/kimi-k2.7-code',
+          reconciliationRates: {
+            ambient: { uncachedInput: 0.84, output: 3.99 },
+            bitrouter: { uncachedInput: 0.7125, output: 3 },
+          },
         },
       },
     });

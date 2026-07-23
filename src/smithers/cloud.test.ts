@@ -6,6 +6,7 @@ import {
   parseCloudBalance,
   readCloudBalance,
   reconcileCloudBalance,
+  waitForCloudBalanceReconciliation,
 } from './cloud';
 
 describe('Cloud balance evidence', () => {
@@ -67,5 +68,23 @@ describe('Cloud balance evidence', () => {
         requestScopedDebitMicroUsd: 80,
       }).matched,
     ).toBe(false);
+  });
+
+  it('waits for the eventually consistent wallet view to reach the receipt debit', async () => {
+    const balances = [1_000, 1_000, 920];
+    await expect(
+      waitForCloudBalanceReconciliation({
+        beforeBalanceMicroUsd: 1_000,
+        requestScopedDebitMicroUsd: 80,
+        readBalance: async () => ({
+          balanceMicroUsd: balances.shift() ?? 920,
+          pendingDebitsMicroUsd: 0,
+          availableMicroUsd: 920,
+          currency: 'USD',
+        }),
+        timeoutMs: 100,
+        pollIntervalMs: 1,
+      }),
+    ).resolves.toMatchObject({ matched: true, walletDeltaMicroUsd: 80 });
   });
 });
