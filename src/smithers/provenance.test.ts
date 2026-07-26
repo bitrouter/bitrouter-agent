@@ -96,6 +96,8 @@ describe('Smithers experiment provenance', () => {
         'user.name=Fixture',
         '-c',
         'user.email=fixture@example.com',
+        '-c',
+        'commit.gpgsign=false',
         'commit',
         '-m',
         'fixture',

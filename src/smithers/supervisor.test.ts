@@ -108,7 +108,7 @@ describe('run directory admission', () => {
       suite: 'suite',
       outDir,
       bitrouterConfig: '/missing/bitrouter.yaml',
-      bitrouterBin: 'bitrouter',
+      bitrouterBin: path.join(outDir, 'missing-bitrouter'),
       smithersBin: 'smithers',
     };
     await expect(runSmithersOptimization(config)).rejects.toThrow(/ENOENT/);

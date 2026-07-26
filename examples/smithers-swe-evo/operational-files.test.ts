@@ -18,6 +18,8 @@ describe('SWE-EVO operational files', () => {
         'user.name=BitRouter Test',
         '-c',
         'user.email=test@bitrouter.local',
+        '-c',
+        'commit.gpgsign=false',
         'commit',
         '-qm',
         'fixture',
