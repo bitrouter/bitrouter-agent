@@ -1,0 +1,3 @@
+{"id":"train-01","input":{"token":"t01"},"expected":{"status":"finished"},"metadata":{}}
+{"id":"train-02","input":{"token":"t02"},"expected":{"status":"finished"},"metadata":{}}
+{"id":"train-03","input":{"token":"t03"},"expected":{"status":"finished"},"metadata":{}}

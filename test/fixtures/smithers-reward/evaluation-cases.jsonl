@@ -1,0 +1,4 @@
+{"id":"eval-01","input":{"token":"01"},"expected":{"status":"finished"},"metadata":{"critical":true}}
+{"id":"eval-02","input":{"token":"02"},"expected":{"status":"finished"},"metadata":{}}
+{"id":"eval-03","input":{"token":"03"},"expected":{"status":"finished"},"metadata":{}}
+{"id":"eval-04","input":{"token":"04"},"expected":{"status":"finished"},"metadata":{}}

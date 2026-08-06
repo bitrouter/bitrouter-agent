@@ -1,0 +1,36 @@
+server:
+  listen: 127.0.0.1:4356
+  skip_auth: true
+database:
+  url: sqlite://./source-must-not-be-used.db
+inherit_defaults: false
+registry:
+  enabled: false
+providers:
+  economy:
+    api_base: http://127.0.0.1:45990/v1
+    api_key: ${FAKE_OPENAI_API_KEY}
+    api_protocol:
+      - "*": chat_completions
+    models:
+      - id: economy-model
+        pricing:
+          input_micro_usd_per_token: 1.0
+          output_micro_usd_per_token: 1.0
+  strong:
+    api_base: http://127.0.0.1:45990/v1
+    api_key: ${FAKE_OPENAI_API_KEY}
+    api_protocol:
+      - "*": chat_completions
+    models:
+      - id: strong-model
+        pricing:
+          input_micro_usd_per_token: 10.0
+          output_micro_usd_per_token: 10.0
+presets:
+  smithers:
+    model: strong:strong-model
+    policy: smithers
+policy:
+  path: policy-lock.yaml
+  writeback: locked

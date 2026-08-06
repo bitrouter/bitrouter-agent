@@ -64,6 +64,33 @@ Reading the metering DB uses Node's built-in `node:sqlite`. It works out of the
 box on Node ≥ 24; on Node 22–23 run with `--experimental-sqlite` (otherwise the
 optimizer cleanly falls back to the cold-start rate card).
 
+### Optimizer (Smithers terminal reward)
+
+The explicit Smithers mode supervises a strong baseline, one-key economy
+exploration, terminal eval reward, frozen candidate export, and a fresh holdout.
+It accepts the YAML only when quality, critical-case, cost-per-success, and
+byte-determinism gates all pass; it never publishes or edits the active policy.
+
+```bash
+npx @bitrouter/agent optimize \
+  --smithers-workflow eval/workflow.tsx \
+  --smithers-cases eval/cases.jsonl \
+  --bitrouter-config bitrouter.yaml \
+  --bitrouter-bin ./target/release/bitrouter \
+  --out-dir artifacts \
+  --yes
+```
+
+See [Smithers reward-supervised policy optimization](docs/smithers-reward-optimizer.md)
+for the policy prerequisites, acceptance contract, artifacts, and production
+limitations. The first real SWE-EVO run is documented in
+[the 2026-07-23 experiment report](docs/experiments/2026-07-23-smithers-swe-evo-gpt56-kimi-k27.md):
+reward attribution, persistence, and deterministic export worked, but the
+candidate was rejected after a 3/4 holdout and a 27.6% cost-per-success
+regression. A post-run audit also found that v7 had disabled exploration without
+fully disabling holdout learning; the branch now fixes that contract for the
+next untouched experiment.
+
 ### Targets
 
 - `local` (default) — routes through a BitRouter daemon at
