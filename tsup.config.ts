@@ -4,13 +4,13 @@ import { defineConfig } from 'tsup';
 // runtime) — important because pi-coding-agent uses dynamic imports that must
 // not be bundled.
 export default defineConfig({
-  // Object form pins output paths: dist/bin.js, dist/pi/extension.js,
-  // dist/pi/launch.js (the `bitrouter` branded launcher).
+  // Object form pins output paths: dist/bin.js (the sole bin), dist/index.js
+  // (the package root export), and dist/pi/extension.js. There is no smithers
+  // entry: that subsystem is its own package (packages/smithers).
   entry: {
     bin: 'bin.ts',
+    index: 'src/index.ts',
     'pi/extension': 'src/pi/extension.ts',
-    'pi/launch': 'src/pi/launch.ts',
-    smithers: 'src/smithers/agent.ts',
   },
   format: ['esm'],
   target: 'node22',

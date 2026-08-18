@@ -1,0 +1,102 @@
+name: pi bump
+
+# pi ships roughly a release every 2.5 days and has removed exported classes in
+# PATCH bumps (`AuthStorage` disappeared in 0.80.8). The dependency is pinned
+# exactly, so nothing moves on its own — this job moves it deliberately, runs
+# the full gate, and opens a PR. When the gate FAILS that is the point of the
+# job: the breakage surfaces on a bot branch instead of in a user's terminal.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: pi-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: bump pi and run the gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22"
+          cache: pnpm
+
+      - id: resolve
+        name: Resolve the latest pi release
+        run: |
+          set -euo pipefail
+          CURRENT=$(node -p "require('./package.json').dependencies['@earendil-works/pi-coding-agent']")
+          LATEST=$(npm view @earendil-works/pi-coding-agent version)
+          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+          echo "latest=$LATEST"   >> "$GITHUB_OUTPUT"
+          if [ "$CURRENT" = "$LATEST" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "pi $CURRENT -> $LATEST"
+
+      - if: steps.resolve.outputs.changed == 'false'
+        run: echo "pi is already at ${{ steps.resolve.outputs.latest }} — nothing to do."
+
+      - if: steps.resolve.outputs.changed == 'true'
+        name: Pin the new version exactly
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const p = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            p.dependencies["@earendil-works/pi-coding-agent"] = process.argv[1];
+            fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n");
+          ' "${{ steps.resolve.outputs.latest }}"
+          pnpm install --no-frozen-lockfile
+          # The shrinkwrap MUST be built in a clean directory. Run against a
+          # pnpm-installed node_modules, `npm install --package-lock-only`
+          # dies with `Cannot read properties of null (reading 'edgesOut')` —
+          # npm's arborist cannot read pnpm's symlink layout.
+          tmp=$(mktemp -d)
+          cp package.json "$tmp/"
+          (cd "$tmp" && npm install --package-lock-only --ignore-scripts)
+          mv "$tmp/package-lock.json" npm-shrinkwrap.json
+          rm -rf "$tmp"
+
+      # The gate is the signal. `typecheck` is what catches a removed export —
+      # tsup's dts step exited 0 against four AuthStorage type errors once.
+      - if: steps.resolve.outputs.changed == 'true'
+        name: Full gate (a failure here IS the alert)
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm build
+          pnpm test
+          pnpm test:e2e
+
+      # Requires the repo setting "Allow GitHub Actions to create and approve
+      # pull requests" (Settings → Actions → General).
+      - if: steps.resolve.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: bot/pi-bump
+          commit-message: "chore(deps): pi ${{ steps.resolve.outputs.current }} -> ${{ steps.resolve.outputs.latest }}"
+          title: "chore(deps): pi ${{ steps.resolve.outputs.current }} → ${{ steps.resolve.outputs.latest }}"
+          body: |
+            Automated pi bump; the full gate ran green on this branch.
+
+            `@earendil-works/pi-coding-agent` `${{ steps.resolve.outputs.current }}` → `${{ steps.resolve.outputs.latest }}`.
+
+            If this PR is absent and the job is red, pi removed or changed an
+            export — read the `typecheck` step, not `build`.
+          add-paths: |
+            package.json
+            pnpm-lock.yaml
+            npm-shrinkwrap.json

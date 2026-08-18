@@ -4,8 +4,12 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
-    "lib": ["ES2023"],
-    "types": ["node"],
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -16,5 +20,12 @@
     "noEmit": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "bin.ts", "scripts", "examples"]
+  "include": [
+    "src",
+    "bin.ts",
+    "scripts"
+  ],
+  "exclude": [
+    "packages"
+  ]
 }

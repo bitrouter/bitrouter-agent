@@ -8,8 +8,6 @@ export interface RunConfig {
   installDir: string;
   /** Where artifacts are written (defaults to installDir). */
   outDir: string;
-  /** BitRouter target for the agent's own model. */
-  target: 'local' | 'cloud';
   /** Optional explicit agent model id (e.g. `bitrouter/<id>`). */
   model?: string;
   /** Non-interactive: accept the consent disclosure, skip prompts. */
@@ -38,7 +36,6 @@ export function resolveConfig(argv: Arguments): RunConfig {
   return {
     installDir,
     outDir,
-    target: (argv.target as 'local' | 'cloud') ?? 'local',
     model: argv.model ? String(argv.model) : undefined,
     yes: Boolean(argv.yes),
     offline: Boolean(argv.offline),

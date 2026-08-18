@@ -10,7 +10,7 @@ import { seedFixtureDb } from './__fixtures__/seed-db';
 import { buildRunConfig } from './run-config';
 import { readObservedEstimate, COLD_WIDGET_LINE } from './watcher';
 import { observedHeadline } from '../programs/run-optimize';
-import { validateBitrouterYaml } from '../yaml/validate';
+import { diagnoseUserConfig } from '../yaml/validate';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skillsRoot = path.resolve(here, '../../skills');
@@ -65,7 +65,7 @@ describe('E2E Tier-A (headless extension drive)', () => {
     await h.fireSessionShutdown();
   });
 
-  it('E2E-2 optimize tool: proposes optimized yaml, returns headline, never overwrites user yaml, proposal validates', async () => {
+  it('E2E-2 optimize tool: returns a headline and writes NO routing config of any kind', async () => {
     const userYaml =
       'providers:\n  - id: anthropic\nmodels:\n  - id: claude-opus-4.6\n';
     await writeFile(path.join(dir, 'bitrouter.yaml'), userYaml, 'utf8');
@@ -94,13 +94,19 @@ describe('E2E Tier-A (headless extension drive)', () => {
     const summary = (res.content[0] as { text: string }).text;
     expect(summary).toContain(details.headline!);
 
-    expect(await readdir(dir)).toContain('bitrouter.optimized.yaml');
-    const proposal = await readFile(
-      path.join(dir, 'bitrouter.optimized.yaml'),
-      'utf8',
+    // No config-shaped artifact exists by any path — not the user's file, not a
+    // `.proposed.` redirect, not an `.optimized.` proposal.
+    const entries = await readdir(dir);
+    expect(entries).not.toContain('bitrouter.optimized.yaml');
+    expect(entries).not.toContain('bitrouter.proposed.yaml');
+    expect(details.artifacts.some((a) => /\.ya?ml$/.test(a))).toBe(false);
+
+    // The diagnostic reads the user's config; it never writes one.
+    const diag = await diagnoseUserConfig(dir);
+    expect(diag.configPath).toBe(path.join(dir, 'bitrouter.yaml'));
+    expect(await readFile(path.join(dir, 'bitrouter.yaml'), 'utf8')).toBe(
+      userYaml,
     );
-    const validation = await validateBitrouterYaml(proposal);
-    expect(validation.ok).toBe(true);
   });
 
   it('E2E-3 skill + command: /bitrouter registered and bundled skill parses', () => {

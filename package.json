@@ -1,23 +1,37 @@
 {
   "name": "@bitrouter/agent",
   "version": "0.1.0",
-  "description": "CLI wizard that analyzes your agentic codebase and generates a BitRouter policy, audit, and savings estimate",
+  "description": "CLI wizard that audits your agentic codebase and tells you the exact BitRouter commands to adopt it \u2014 it writes no routing config",
   "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bitrouter/bitrouter-agent.git"
+  },
+  "homepage": "https://github.com/bitrouter/bitrouter-agent#readme",
+  "bugs": {
+    "url": "https://github.com/bitrouter/bitrouter-agent/issues"
+  },
   "bin": {
-    "bitrouter-agent": "dist/bin.js",
-    "bitrouter": "dist/pi/launch.js"
+    "bitrouter-agent": "dist/bin.js"
   },
   "exports": {
-    "./smithers": {
-      "types": "./dist/smithers.d.ts",
-      "import": "./dist/smithers.js"
-    }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./pi/extension": {
+      "types": "./dist/pi/extension.d.ts",
+      "import": "./dist/pi/extension.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "skills",
     "README.md",
-    "SPEC.md"
+    "LICENSE",
+    "npm-shrinkwrap.json"
   ],
   "keywords": [
     "pi-package"
@@ -30,11 +44,19 @@
       "./skills"
     ]
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "packageManager": "pnpm@11.13.1",
   "engines": {
     "node": ">=22.22.0"
   },
+  "bitrouter": {
+    "supportedRange": ">=1.0.0-alpha.26 <1.1.0"
+  },
   "scripts": {
-    "build": "tsup && chmod +x dist/bin.js dist/pi/launch.js",
+    "build": "tsup && chmod +x dist/bin.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "vitest run .e2e.test.ts",
@@ -44,9 +66,7 @@
     "sync-registry": "tsx scripts/sync-registry.ts"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.5",
-    "@earendil-works/pi-coding-agent": "^0.80.0",
-    "@smithers-orchestrator/agents": "^0.29.0",
+    "@earendil-works/pi-coding-agent": "0.84.2",
     "fast-glob": "^3.3.3",
     "semver": "^7.6.0",
     "typebox": "1.1.38",
@@ -58,15 +78,12 @@
     "@types/node": "^22.8.0",
     "@types/semver": "^7.5.8",
     "@types/yargs": "^17.0.33",
-    "ai": "^7.0.34",
     "eslint": "^9.13.0",
     "prettier": "^3.3.3",
-    "smithers-orchestrator": "0.29.0",
     "tsup": "^8.3.0",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.12.0",
-    "vitest": "^2.1.0",
-    "zod": "^4.4.3"
+    "vitest": "^2.1.0"
   }
 }

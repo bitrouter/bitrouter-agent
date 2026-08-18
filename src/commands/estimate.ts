@@ -6,5 +6,5 @@ export const estimateCommand: Command = {
   name: 'estimate',
   description:
     'Estimate the savings from routing this codebase through BitRouter',
-  handler: (argv) => runCommand(argv, { yaml: false, audit: false }),
+  handler: (argv) => runCommand(argv, { audit: false }),
 };

@@ -39,10 +39,6 @@ export function blendedRate(r: Rate): number {
   return IN_W * r.input + OUT_W * r.output;
 }
 
-function clamp01(n: number): number {
-  return Math.min(1, Math.max(0, n));
-}
-
 export function priceOf(
   id: string,
   snap: RegistrySnapshot = snapshot,
@@ -72,46 +68,44 @@ export function cheapestOpenAlternative(
   return best;
 }
 
-/**
- * Blended cost reduction from routing `routineShare` of a model's calls to the
- * open alternative: `routineShare * (1 - altBlended/currentBlended)`, clamped
- * to [0, 1]. Derivation in SPEC §12.
- */
-export function blendedReductionPct(
-  current: Rate,
-  alt: Rate,
-  routineShare: number,
-): number {
-  const cur = blendedRate(current);
-  if (cur <= 0) return 0;
-  const raw = clamp01(routineShare) * (1 - blendedRate(alt) / cur);
-  return clamp01(raw);
-}
-
 export interface EstimateInput {
   id: string;
-  routineShare: number;
 }
 
 export interface PerModelEstimate {
   current: string;
+  /** Uncached LIST price, or null when this model is not in our snapshot. */
   currentRate: Rate | null;
+  /**
+   * False when the model is declared and routable but simply absent from the
+   * bundled registry. NEVER render an unpriced model as a 0 — the registry is
+   * curated by editorial decision, not exhaustive (`gpt-4o-mini`,
+   * `claude-3-5-*`, llama and mistral are absent upstream and always will be),
+   * so fetching more often does not fix coverage.
+   */
+  priced: boolean;
   openAlt: string | null;
   altRate: Rate | null;
-  routineShare: number;
-  reductionPct: number;
 }
 
 export interface Estimate {
   weights: { input: number; output: number };
   perModel: PerModelEstimate[];
-  blendedReductionPct: number;
+  /** How many of the detected models we could attach a list price to. */
+  pricedCount: number;
   note: string;
 }
 
 /**
- * Build the rate-card estimate. The agent supplies the frontier models and
- * their routine shares; all money math is done here (host-side, trusted).
+ * Build the SPEND SURFACE: which models are in use, what each lists at, and
+ * what the cheapest open-weight alternative in the snapshot lists at.
+ *
+ * There is deliberately no headline percentage. The old `blendedReductionPct`
+ * was an unweighted mean, over distinct model-id strings found by a regex, of
+ * `routineShare x (1 - altRate/curRate)` — so a model id appearing only in a
+ * `__tests__` file became a full-weight row while an unpriced workhorse was
+ * dropped from the denominator entirely. Nothing here is multiplied by a
+ * guessed share.
  */
 export function computeEstimate(
   inputs: EstimateInput[],
@@ -120,28 +114,24 @@ export function computeEstimate(
   const alt = cheapestOpenAlternative(snap);
   const perModel: PerModelEstimate[] = inputs.map((m) => {
     const cur = priceOf(m.id, snap);
-    const routineShare = clamp01(m.routineShare);
-    const reductionPct =
-      cur && alt ? blendedReductionPct(cur, alt.entry, routineShare) : 0;
     return {
       current: m.id,
       currentRate: cur ? { input: cur.input, output: cur.output } : null,
+      priced: Boolean(cur),
       openAlt: alt?.id ?? null,
       altRate: alt
         ? { input: alt.entry.input, output: alt.entry.output }
         : null,
-      routineShare,
-      reductionPct,
     };
   });
-  const known = perModel.filter((p) => p.currentRate);
-  const blended = known.length
-    ? known.reduce((s, p) => s + p.reductionPct, 0) / known.length
-    : 0;
   return {
     weights: { input: IN_W, output: OUT_W },
     perModel,
-    blendedReductionPct: blended,
-    note: "Cold-start estimate: a blended-rate comparison at the stated routine share, not an observed bill. routineShare is the agent's per-model judgment; the open alternative is the cheapest open-weight model in the bundled registry snapshot.",
+    pricedCount: perModel.filter((p) => p.priced).length,
+    note: PRICE_CAVEAT,
   };
 }
+
+/** Attached to every rendering of these rates. */
+export const PRICE_CAVEAT =
+  'Uncached list prices from the bundled BitRouter registry snapshot. Agentic traffic is cache-heavy, so the rate you actually pay is typically well below list. Models absent from the snapshot are unpriced by us, not free.';

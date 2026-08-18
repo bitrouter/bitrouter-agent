@@ -76,7 +76,7 @@ export function registerBitrouterTools(pi: ExtensionAPI): void {
       name: 'optimize',
       label: 'BitRouter Optimize',
       description:
-        'Tighten the BitRouter routing policy from real metered traffic. Reads the local bitrouter.db, writes an observed report and a proposed bitrouter.optimized.yaml (never overwriting your bitrouter.yaml), and degrades to a cold-start audit when there is not enough traffic yet.',
+        'Analyze real metered traffic through BitRouter. Reads the local bitrouter.db and writes an observed report plus .bitrouter/analysis.json. Writes no routing config — your bitrouter.yaml and policy-lock.yaml are only ever read. Degrades to a cold-start audit when there is not enough traffic yet.',
       promptSnippet:
         'Propose a tightened BitRouter routing policy from observed metered traffic',
       promptGuidelines: [
@@ -111,7 +111,7 @@ export function registerBitrouterTools(pi: ExtensionAPI): void {
       'Estimate BitRouter savings for this codebase (writes analysis.json)',
     guideline:
       'Use estimate when the user asks how much they could save by routing this codebase through BitRouter.',
-    produce: { yaml: false, audit: false },
+    produce: { audit: false },
   });
 
   registerAnalysisTool(pi, {
@@ -123,7 +123,7 @@ export function registerBitrouterTools(pi: ExtensionAPI): void {
       'Audit this codebase for BitRouter routing opportunities (writes bitrouter-audit.md)',
     guideline:
       'Use audit when the user wants a written review of routing opportunities without changing any policy file.',
-    produce: { yaml: false, audit: true },
+    produce: { audit: true },
   });
 }
 

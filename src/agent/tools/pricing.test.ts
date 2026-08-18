@@ -22,18 +22,14 @@ describe('emit_estimate tool', () => {
   it('writes a rate card into .bitrouter/analysis.json', async () => {
     const emitted: string[] = [];
     const tool = createEmitEstimateTool(dir, (f) => emitted.push(f));
-    await tool.execute(
-      't',
-      { models: [{ id: 'openai/gpt-5.4', routineShare: 0.6 }] },
-      ...NO_CTX,
-    );
+    await tool.execute('t', { models: [{ id: 'openai/gpt-5.4' }] }, ...NO_CTX);
     const file = path.join(dir, '.bitrouter', 'analysis.json');
     expect(emitted).toEqual([file]);
     const json = JSON.parse(await readFile(file, 'utf8'));
     expect(json.schemaVersion).toBe(1);
     expect(json.estimate.perModel[0].current).toBe('openai/gpt-5.4');
-    expect(typeof json.estimate.blendedReductionPct).toBe('number');
-    expect(json.estimate.blendedReductionPct).toBeGreaterThan(0);
+    expect(typeof json.estimate.pricedCount).toBe('number');
+    expect(json.estimate).not.toHaveProperty('blendedReductionPct');
   });
 });
 

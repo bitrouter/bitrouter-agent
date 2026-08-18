@@ -24,7 +24,6 @@ export function createEmitAuditTool(
         Type.Object({
           id: Type.String(),
           callSites: Type.Array(Type.String()),
-          callClass: Type.String(),
         }),
       ),
     }),

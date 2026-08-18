@@ -1,0 +1,159 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: gate (node ${{ matrix.node }} / ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { node: "22.22", os: ubuntu-latest }
+          - { node: "24", os: ubuntu-latest }
+          - { node: "24", os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # No `version:` input — it is read from package.json `packageManager`,
+      # which is why that field is not optional here.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "${{ matrix.node }}"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:e2e
+
+  pack-smoke:
+    name: pack + npx cold start (fresh resolution)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: pack
+        run: npm pack --pack-destination "$RUNNER_TEMP"
+
+      # The install below deliberately uses npm with NO lockfile of ours in
+      # scope. That is the only configuration that reproduces what an npx user
+      # gets, and the only one that catches a dependency publishing a breaking
+      # change inside a patch bump.
+      - name: install the tarball with a fresh resolution
+        run: |
+          mkdir -p "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer" || exit 1
+          npm install "$RUNNER_TEMP"/bitrouter-agent-*.tgz
+
+      - name: npx resolves and runs, and reports OUR version
+        run: |
+          cd "$RUNNER_TEMP/consumer" || exit 1
+          expected="$(node -p "require('$GITHUB_WORKSPACE/package.json').version")"
+          actual="$(npx --prefix "$RUNNER_TEMP/consumer" bitrouter-agent --version)"
+          echo "expected=$expected actual=$actual"
+          [ "$actual" = "$expected" ] || {
+            echo "::error::bitrouter-agent --version printed '$actual', expected '$expected'"
+            exit 1
+          }
+
+      - name: npx by package spec (the headline command shape)
+        run: npx -y "file:$(ls "$RUNNER_TEMP"/bitrouter-agent-*.tgz)" --version
+
+      - name: the package root and every declared subpath resolve
+        run: |
+          cd "$RUNNER_TEMP/consumer" || exit 1
+          for spec in "@bitrouter/agent" "@bitrouter/agent/package.json" \
+                      "@bitrouter/agent/pi/extension"; do
+            node --input-type=module -e "await import.meta.resolve('$spec')" \
+              || { echo "::error::$spec does not resolve"; exit 1; }
+            echo "ok $spec"
+          done
+
+      # The inverse assertion: smithers is its own package now, and shipping it
+      # here again would drag @smithers-orchestrator/agents and @ai-sdk/openai
+      # (and the only native gyp modules in the tree) back into every npx run.
+      - name: ./smithers is NOT reachable from the tarball
+        run: |
+          cd "$RUNNER_TEMP/consumer" || exit 1
+          if node --input-type=module -e "await import.meta.resolve('@bitrouter/agent/smithers')" 2>/dev/null; then
+            echo "::error::@bitrouter/agent/smithers resolves — the split regressed"
+            exit 1
+          fi
+          echo "ok: ./smithers is gone"
+          if [ -d node_modules/@smithers-orchestrator ] || [ -d node_modules/@ai-sdk ]; then
+            echo "::error::heavy smithers deps are back in a consumer install"
+            exit 1
+          fi
+          echo "ok: no @smithers-orchestrator / @ai-sdk in the consumer tree"
+          if [ -n "$(find node_modules -name binding.gyp -print -quit)" ]; then
+            echo "::error::a native gyp module entered the consumer tree"
+            exit 1
+          fi
+          echo "ok: no binding.gyp"
+
+      - name: the installed CLI actually produces artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/fixture"
+          cp -R fixtures/sample-agent-app/. "$RUNNER_TEMP/fixture/"
+          cd "$RUNNER_TEMP/fixture" || exit 1
+          npx --prefix "$RUNNER_TEMP/consumer" bitrouter-agent init --offline --yes
+          test -f bitrouter-audit.md
+          test -f .bitrouter/analysis.json
+
+      - name: we never shadow the router's own bin
+        run: |
+          bins="$(node -p "Object.keys(require('$GITHUB_WORKSPACE/package.json').bin).join(' ')")"
+          echo "bins: $bins"
+          case " $bins " in
+            *" bitrouter "*)
+              echo "::error::package.json declares a 'bitrouter' bin, which collides with the router"
+              exit 1 ;;
+          esac
+
+  engines-consistency:
+    name: bin.ts NODE_RANGE matches engines.node
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: |
+          eng="$(node -p "require('./package.json').engines.node")"
+          bin="$(grep -oE "NODE_RANGE = '[^']+'" bin.ts | sed "s/.*'\(.*\)'/\1/")"
+          echo "engines.node=$eng bin.ts NODE_RANGE=$bin"
+          [ "$eng" = "$bin" ] || {
+            echo "::error::engines.node=$eng but bin.ts NODE_RANGE=$bin"
+            exit 1
+          }

@@ -11,8 +11,6 @@ import {
   maybeObservedUpgrade,
   observedHeadline,
 } from '../programs/run-optimize';
-import { resolveSmithersOptimizeConfig } from '../smithers/config';
-import { runSmithersOptimization } from '../smithers/supervisor';
 
 function setup(argv: Arguments): { cfg: RunConfig; ui: WizardUI } {
   const cfg = resolveConfig(argv);
@@ -79,25 +77,6 @@ export function runOptimizeCommand(argv: Arguments): void {
   void (async () => {
     const { cfg, ui } = setup(argv);
     try {
-      const smithers = resolveSmithersOptimizeConfig(argv, cfg);
-      if (smithers) {
-        ui.disclose(
-          'Smithers reward mode: source config and policy stay read-only; baseline, training database, traces, candidate, and holdout are isolated under --out-dir.',
-        );
-        const result = await runSmithersOptimization(smithers);
-        report(
-          ui,
-          result.artifacts,
-          result.accepted
-            ? 'smithers-reward-accepted'
-            : 'smithers-reward-rejected',
-        );
-        if (!result.accepted) {
-          ui.warn(result.report.acceptanceFailures.join('; '));
-          process.exitCode = 2;
-        }
-        return;
-      }
       const r = await runOptimize(cfg, ui);
       if (r.observed) ui.success(observedHeadline(r.observed));
       report(ui, r.artifacts, r.mode);

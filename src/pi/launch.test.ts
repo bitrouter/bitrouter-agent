@@ -37,11 +37,17 @@ describe('bitrouter launcher (rebrand Layer 2)', () => {
     expect(cli).toBe(path.join('/pkgs/pi/dist', 'cli.js'));
   });
 
-  it('package.json registers the bitrouter bin → dist/pi/launch.js', async () => {
+  // Rewritten (was: "package.json registers the bitrouter bin → dist/pi/launch.js").
+  // That bin is gone: two bins with different targets make `npx @bitrouter/agent`
+  // unresolvable, and the name `bitrouter` collides with the router's own npm
+  // package and Homebrew binary — the binary this very package shells out to for
+  // config validation. The launcher is now `bitrouter-agent chat`.
+  it('package.json declares exactly one bin, and never shadows `bitrouter`', async () => {
     const pkg = JSON.parse(
       await readFile(path.join(root, 'package.json'), 'utf8'),
     ) as { bin?: Record<string, string> };
-    expect(pkg.bin?.bitrouter).toBe('dist/pi/launch.js');
+    expect(pkg.bin).toEqual({ 'bitrouter-agent': 'dist/bin.js' });
+    expect(Object.keys(pkg.bin ?? {})).not.toContain('bitrouter');
   });
 
   it('resolveProviderExtension honors the BITROUTER_PI_EXTENSION override', () => {
