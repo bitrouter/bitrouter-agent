@@ -59,18 +59,16 @@ describe('computeObserved', () => {
     expect(o.monthlySpendUsd).toBeCloseTo(o.observedSpendUsd * 15, 5);
   });
 
-  it('passes the routine share through the resolver and bounds savings', () => {
+  it('reports measured spend only — no routine share, no projected saving', () => {
     const roll = rollup([row({})]);
-    const o = computeObserved(roll, {
-      windowDays: 30,
-      routineShareFor: () => 0.5,
-    });
+    const o = computeObserved(roll, { windowDays: 30 });
     const m = o.perModel[0];
-    expect(m.routineShare).toBe(0.5);
-    // saving can never exceed routineShare of spend (reductionFactor <= 1)
-    expect(m.projectedSavingUsd).toBeLessThanOrEqual(m.spendUsd * 0.5 + 1e-9);
-    expect(o.blendedReductionPct).toBeGreaterThanOrEqual(0);
-    expect(o.blendedReductionPct).toBeLessThanOrEqual(1);
+    expect(m.spendUsd).toBeGreaterThan(0);
+    expect(m.priced).toBe(true);
+    // Nothing in the payload is a guessed share multiplied by real dollars.
+    expect(JSON.stringify(o)).not.toMatch(
+      /routineShare|projectedSaving|monthlySaving|blendedReduction|reductionPct/,
+    );
   });
 
   it('flags monthly figures unreliable when span < 1 day', () => {
@@ -87,29 +85,11 @@ describe('computeObserved', () => {
     );
   });
 
-  it('more routine share never reduces projected saving (monotonic)', () => {
-    const roll = rollup([row({})]);
-    const low = computeObserved(roll, {
-      windowDays: 30,
-      routineShareFor: () => 0.2,
-    });
-    const high = computeObserved(roll, {
-      windowDays: 30,
-      routineShareFor: () => 0.8,
-    });
-    expect(high.projectedSavingUsd).toBeGreaterThanOrEqual(
-      low.projectedSavingUsd,
-    );
-  });
-
   it('falls back to the list rate when the daemon charged 0 (unpriced, not free)', () => {
     // charge 0 with tokens > 0 = daemon had no price; must use the registry
     // list rate, not report $0/Mtok.
     const roll = rollup([row({ chargeMicroUsd: 0 })]);
-    const o = computeObserved(roll, {
-      windowDays: 30,
-      routineShareFor: () => 0.5,
-    });
+    const o = computeObserved(roll, { windowDays: 30 });
     const m = o.perModel[0];
     expect(m.listRate).not.toBeNull();
     expect(m.effectiveRate).not.toBe(0);

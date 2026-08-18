@@ -2,11 +2,15 @@
 
 A CLI wizard that analyzes your **agentic** codebase and helps you adopt
 [BitRouter](https://bitrouter.ai) to cut LLM cost. It reads your code
-(read-only), then produces three artifacts:
+(read-only), then produces two artifacts:
 
-- **`bitrouter.yaml`** — an MVP routing policy to try with BitRouter.
-- **`bitrouter-audit.md`** — an audit of your LLM usage + a savings estimate.
+- **`bitrouter-audit.md`** — an audit of your LLM usage, the models and rates it
+  found, and the exact `bitrouter` commands to run for *your* codebase.
 - **`.bitrouter/analysis.json`** — the machine-readable analysis.
+
+It writes **no routing config**. `bitrouter init` and `bitrouter policy init`
+own `bitrouter.yaml` and `policy-lock.yaml`; the audit tells you how to drive
+them.
 
 It is built on the [pi coding-agent SDK](https://pi.dev) and routes its own LLM
 calls through BitRouter. It **never modifies your source** — it only writes the
@@ -21,15 +25,23 @@ Once you've adopted BitRouter and it has metered some real traffic, the tool
 ## Usage
 
 ```bash
-npx @bitrouter/agent            # analyze + generate all three artifacts
-npx @bitrouter/agent audit      # audit + estimate only (no policy file)
+npx @bitrouter/agent            # analyze + write the audit and analysis.json
+npx @bitrouter/agent audit      # audit + estimate
 npx @bitrouter/agent estimate   # estimate only (.bitrouter/analysis.json)
-npx @bitrouter/agent optimize   # tighten the policy from real metered traffic
+npx @bitrouter/agent optimize   # observed report from real metered traffic
 ```
 
-Flags: `--out-dir <dir>`, `--model <id>`, `--target <local|cloud>`, `--offline`,
-`--yes`, `--debug`, plus observed-mode flags `--db <path|url>`, `--since <days>`,
-`--min-requests <n>`.
+Flags: `--out-dir <dir>`, `--model <id>`, `--offline`, `--yes`, `--debug`, plus
+observed-mode flags `--db <path|url>`, `--since <days>`, `--min-requests <n>`.
+
+**Self-hosted only.** There is no `--target` flag and no cloud mode: the
+endpoint is resolved from `BITROUTER_BASE_URL`, else `bitrouter status`, else
+`http://127.0.0.1:4356/v1`.
+
+**The wizard writes no routing config.** Not `bitrouter.yaml`, not
+`policy-lock.yaml`, not `bitrouter.optimized.yaml`. `bitrouter init` and
+`bitrouter policy init` own those files; the audit tells you exactly which
+commands to run, with the tiers resolved for your codebase.
 
 By default the analysis is done by a pi agent routed through BitRouter (with a
 consent prompt before any code is sent). Pass `--offline` — or if the router is
@@ -44,18 +56,18 @@ request into a local `bitrouter.db`. The optimizer reads that DB (read-only) and
 upgrades the estimate to **observed spend**:
 
 - **`bitrouter-optimizer.md`** — real $ spent per model/provider, the rate you
-  actually paid ($/Mtok), error rates, and a projected monthly saving.
-- **`bitrouter.optimized.yaml`** — a **proposed** tightened policy, written to a
-  *new* file (your own `bitrouter.yaml` is never touched).
+  actually paid ($/Mtok), error rates, and the monthly spend that rate implies.
+  No projected saving: that number was a guessed routine share multiplied by
+  real metered dollars.
 - the `observed` block merged into `.bitrouter/analysis.json`.
 
 ```bash
-npx @bitrouter/agent optimize            # read bitrouter.db, propose a tighter policy
+npx @bitrouter/agent optimize            # read bitrouter.db, report observed spend
 npx @bitrouter/agent optimize --since 7  # use only the last 7 days of traffic
 ```
 
-`optimize` uses the model (via BitRouter) to draft the policy diff, with a
-deterministic offline fallback. The numbers are always computed locally. `init`
+`optimize` is fully deterministic and local — it reads the metering DB and
+renders the report; nothing is sent anywhere and no config is written. `init`
 also performs this upgrade **silently** when it finds a populated `bitrouter.db`
 — it "just knows" you have traffic. When there isn't enough yet, both degrade to
 the cold-start rate card and tell you why.
@@ -64,32 +76,32 @@ Reading the metering DB uses Node's built-in `node:sqlite`. It works out of the
 box on Node ≥ 24; on Node 22–23 run with `--experimental-sqlite` (otherwise the
 optimizer cleanly falls back to the cold-start rate card).
 
-### Optimizer (Smithers terminal reward)
+### Optimizer (Smithers terminal reward) — moved out
 
-The explicit Smithers mode supervises a strong baseline, one-key economy
-exploration, terminal eval reward, frozen candidate export, and a fresh holdout.
-It accepts the YAML only when quality, critical-case, cost-per-success, and
-byte-determinism gates all pass; it never publishes or edits the active policy.
+The Smithers reward-optimizer is **no longer part of this package**. It was 70%
+of a 538 MB / 350-package install and the only source of native gyp modules in
+the tree, carried by every `npx @bitrouter/agent` user who will never run an
+evolutionary experiment.
+
+It now lives in [`packages/smithers`](packages/smithers) as `@bitrouter/smithers`,
+with its own install and its own CLI:
 
 ```bash
-npx @bitrouter/agent optimize \
+cd packages/smithers && pnpm install
+pnpm exec tsx src/cli.ts \
   --smithers-workflow eval/workflow.tsx \
   --smithers-cases eval/cases.jsonl \
   --bitrouter-config bitrouter.yaml \
   --bitrouter-bin ./target/release/bitrouter \
-  --out-dir artifacts \
-  --yes
+  --out-dir artifacts
 ```
 
-See [Smithers reward-supervised policy optimization](docs/smithers-reward-optimizer.md)
-for the policy prerequisites, acceptance contract, artifacts, and production
-limitations. The first real SWE-EVO run is documented in
-[the 2026-07-23 experiment report](docs/experiments/2026-07-23-smithers-swe-evo-gpt56-kimi-k27.md):
-reward attribution, persistence, and deterministic export worked, but the
-candidate was rejected after a 3/4 holdout and a 27.6% cost-per-success
-regression. A post-run audit also found that v7 had disabled exploration without
-fully disabling holdout learning; the branch now fixes that contract for the
-next untouched experiment.
+The dependency points one way: `@bitrouter/smithers` depends on
+`@bitrouter/agent`, never the reverse. See
+[its docs](packages/smithers/docs/smithers-reward-optimizer.md) for the policy
+prerequisites, acceptance contract, artifacts, and production limitations, and
+[the 2026-07-23 experiment report](docs/experiments/2026-07-23-smithers-swe-evo-gpt56-kimi-k27.md)
+for the first real SWE-EVO run.
 
 ### Targets
 

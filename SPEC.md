@@ -1,3 +1,8 @@
+> **Phase 1 note (2026-08-18):** the wizard no longer authors routing config.
+> `buildYaml`, `emit_bitrouter_yaml`, `emit_optimized_yaml`, the `.proposed.`
+> redirect and `--target cloud` are all deleted; sections below that describe
+> them are historical. See `docs/plans/npx-self-serve.md` §Phase 1.
+
 # bitrouter-agent — v1 Build Specification
 
 > **Status:** build spec for a fresh repository. This document is the single

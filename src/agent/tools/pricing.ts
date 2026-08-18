@@ -61,9 +61,9 @@ export function createPriceLookupTool() {
 }
 
 /**
- * Emit the savings estimate. The agent supplies each frontier model in use and
- * the fraction of its calls that are routine; the host does the price math and
- * writes it into `.bitrouter/analysis.json`.
+ * Emit the spend surface. The agent supplies the model ids in use; the host
+ * does the price math and writes `.bitrouter/analysis.json`. No routine share
+ * is asked for and no savings percentage is produced.
  */
 export function createEmitEstimateTool(
   outDir: string,
@@ -73,17 +73,12 @@ export function createEmitEstimateTool(
     name: 'emit_estimate',
     label: 'Emit savings estimate',
     description:
-      'Record the savings estimate. Provide each frontier model in use with the fraction of its calls that are routine (0..1). The host computes the rate-card math and writes .bitrouter/analysis.json.',
+      'Record the spend surface. Provide every model id in use. The host looks up list prices and writes .bitrouter/analysis.json. Models absent from the registry are recorded as unpriced, never as zero.',
     parameters: Type.Object({
       models: Type.Array(
         Type.Object({
           id: Type.String({
-            description:
-              'A frontier model id in use, e.g. anthropic/claude-opus-4.6',
-          }),
-          routineShare: Type.Number({
-            description:
-              "Fraction of this model's calls that are routine (0..1).",
+            description: 'A model id in use, e.g. anthropic/claude-opus-4.6',
           }),
         }),
       ),
@@ -92,12 +87,12 @@ export function createEmitEstimateTool(
       const estimate = computeEstimate(params.models);
       const file = await mergeAnalysis(outDir, { estimate });
       onEmit(file);
-      const pct = (estimate.blendedReductionPct * 100).toFixed(0);
+      const unpriced = estimate.perModel.length - estimate.pricedCount;
       return {
         content: [
           {
             type: 'text' as const,
-            text: `Recorded estimate for ${estimate.perModel.length} model(s); blended reduction ≈ ${pct}%. Wrote ${file}.`,
+            text: `Recorded the spend surface for ${estimate.perModel.length} model(s); ${estimate.pricedCount} priced, ${unpriced} unpriced by the registry snapshot. Wrote ${file}.`,
           },
         ],
         details: {},

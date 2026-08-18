@@ -8,7 +8,7 @@ import { runInitCommand } from './run-command';
 export const initCommand: Command = {
   name: ['$0', 'init'],
   description:
-    'Analyze this codebase and generate a BitRouter policy, audit, and savings estimate',
+    'Analyze this codebase and write an audit plus the BitRouter commands to run',
   examples: [['$0', 'Analyze the current directory and write artifacts']],
   handler: (argv) => runInitCommand(argv),
 };

@@ -1,0 +1,96 @@
+name: registry refresh
+
+# Rebuilds src/pricing/registry-snapshot.json from BitRouter's PUBLISHED
+# dist/registry artifacts and opens a PR when the snapshot moves.
+#
+# The snapshot is what every price in the audit is rendered from, so the
+# eligibility check below is a gate, not a formality: the built providers.json
+# contains BitRouter Cloud (`id: bitrouter`, `kind: cloud`) and eleven
+# gateways, and the naive cheapest-blended rule sends 22 of 57 model ids to
+# `bitrouter`. That would quote Cloud's price as the user's price in a
+# self-hosted audit.
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: registry-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: refresh the price snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: pnpm (retried — a raw.githubusercontent blip must not go red)
+        run: |
+          for attempt in 1 2 3; do
+            pnpm sync-registry && exit 0
+            echo "attempt $attempt failed; retrying in $((attempt * 10))s"
+            sleep $((attempt * 10))
+          done
+          echo "::error::pnpm sync-registry failed after 3 attempts"
+          exit 1
+        timeout-minutes: 5
+
+      - id: diff
+        run: |
+          if git diff --quiet -- src/pricing/registry-snapshot.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "snapshot unchanged"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git --no-pager diff --stat -- src/pricing/registry-snapshot.json
+          fi
+
+      # Runs unconditionally — a snapshot that did not move must still be clean.
+      - name: No selected provider may be `bitrouter` or of kind cloud/gateway
+        timeout-minutes: 5
+        run: |
+          for attempt in 1 2 3; do
+            node scripts/check-registry-eligibility.mjs && exit 0
+            code=$?
+            # Exit 1 is a REAL violation — it must never be retried into
+            # silence. Only exit 2 (could not fetch) is transient.
+            [ "$code" -eq 2 ] || exit "$code"
+            echo "fetch attempt $attempt failed; retrying in $((attempt * 10))s"
+            sleep $((attempt * 10))
+          done
+          echo "::error::could not fetch the registry after 3 attempts"
+          exit 1
+
+      - if: steps.diff.outputs.changed == 'true'
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      # Requires the repo setting "Allow GitHub Actions to create and approve
+      # pull requests" (Settings → Actions → General). Without it this step
+      # fails with `GitHub Actions is not permitted to create pull requests`.
+      - if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: bot/registry-refresh
+          commit-message: "chore(registry): refresh the bundled price snapshot"
+          title: "chore(registry): refresh the bundled price snapshot"
+          body: |
+            Automated refresh from
+            `https://raw.githubusercontent.com/bitrouter/bitrouter/main/dist/registry/{models,providers}.json`.
+
+            The eligibility check passed: no selected provider is `bitrouter`
+            or of kind `cloud`/`gateway`, and every one is `status: active`.
+          add-paths: src/pricing/registry-snapshot.json

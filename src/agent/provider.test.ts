@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { resolveTarget } from './target';
+import {
+  resolveTarget,
+  baseUrlFromListen,
+  ensureV1,
+  LOCAL_DEFAULT,
+} from './target';
 import {
   discoverModels,
   selectModelId,
@@ -20,7 +25,6 @@ function mockFetch(models: RawModel[], ok = true): typeof fetch {
 const cfg: RunConfig = {
   installDir: '/tmp',
   outDir: '/tmp',
-  target: 'local',
   yes: true,
   offline: false,
   debug: false,
@@ -28,29 +32,43 @@ const cfg: RunConfig = {
   minRequests: 20,
 };
 
-describe('resolveTarget', () => {
-  it('defaults local to 127.0.0.1:4356/v1', () => {
-    const t = resolveTarget('local', {});
-    expect(t.baseUrl).toBe('http://127.0.0.1:4356/v1');
+describe('resolveTarget (self-hosted only)', () => {
+  it('BITROUTER_BASE_URL wins and strips the trailing slash', async () => {
+    const t = await resolveTarget({
+      env: { BITROUTER_BASE_URL: 'http://localhost:9999/v1/' },
+    });
+    expect(t.baseUrl).toBe('http://localhost:9999/v1');
+    expect(t.source).toBe('env');
     expect(t.mode).toBe('local');
   });
 
-  it('cloud uses api.bitrouter.ai/v1', () => {
-    expect(resolveTarget('cloud', {}).baseUrl).toBe(
-      'https://api.bitrouter.ai/v1',
-    );
+  it('falls back to loopback when no binary is installed', async () => {
+    const t = await resolveTarget({ env: { PATH: '' } });
+    expect(t.baseUrl).toBe(LOCAL_DEFAULT);
+    expect(t.source).toBe('default');
   });
 
-  it('BITROUTER_BASE_URL overrides and strips trailing slash', () => {
-    const t = resolveTarget('local', {
-      BITROUTER_BASE_URL: 'http://localhost:9999/v1/',
+  it('passes BITROUTER_API_KEY through unconditionally (no cloud key-drop)', async () => {
+    const t = await resolveTarget({
+      env: { BITROUTER_BASE_URL: 'http://x/v1', BITROUTER_API_KEY: 'brvk_x' },
     });
-    expect(t.baseUrl).toBe('http://localhost:9999/v1');
+    expect(t.apiKey).toBe('brvk_x');
+    expect(t.authHeader).toBe(true);
   });
 
-  it('BITROUTER_TARGET env overrides the mode', () => {
-    expect(resolveTarget('local', { BITROUTER_TARGET: 'cloud' }).mode).toBe(
-      'cloud',
+  it('appends the required /v1 suffix — the bare root 404s', async () => {
+    const t = await resolveTarget({
+      env: { BITROUTER_BASE_URL: 'http://localhost:4356' },
+    });
+    expect(t.baseUrl).toBe('http://localhost:4356/v1');
+    expect(ensureV1('http://x:1/v1')).toBe('http://x:1/v1');
+    expect(ensureV1('http://x:1/')).toBe('http://x:1/v1');
+  });
+
+  it('rewrites a 0.0.0.0 listen host to 127.0.0.1', () => {
+    expect(baseUrlFromListen('0.0.0.0:4356')).toBe('http://127.0.0.1:4356/v1');
+    expect(baseUrlFromListen('127.0.0.1:9999')).toBe(
+      'http://127.0.0.1:9999/v1',
     );
   });
 });
@@ -87,10 +105,39 @@ describe('pickAgentModel / discoverModels', () => {
     expect(modelRef).toBe('bitrouter/openai/gpt-5.4');
   });
 
-  it('wraps an unreachable endpoint with an actionable error', async () => {
-    const t = resolveTarget('local', {});
+  it('wraps an unreachable endpoint with an actionable error naming real commands', async () => {
+    const t = await resolveTarget({ env: { PATH: '' } });
     await expect(
       discoverModels(t, mockFetch([], false)),
     ).rejects.toBeInstanceOf(BitrouterUnreachableError);
+    await expect(discoverModels(t, mockFetch([], false))).rejects.toThrow(
+      /bitrouter cloud login/,
+    );
+    await expect(discoverModels(t, mockFetch([], false))).rejects.not.toThrow(
+      /bitrouter auth login/,
+    );
+  });
+
+  it('skips a listed-but-unroutable model and preflights the next', async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/models')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{ id: 'openai/gpt-5.4' }, { id: 'x/tiny' }],
+          }),
+        };
+      }
+      const body = JSON.parse(String(init?.body)) as { model: string };
+      seen.push(body.model);
+      const ok = body.model === 'x/tiny';
+      return { ok, status: ok ? 200 : 404, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+
+    const { modelRef } = await pickAgentModel(cfg, fetchImpl);
+    expect(seen).toEqual(['openai/gpt-5.4', 'x/tiny']);
+    expect(modelRef).toBe('bitrouter/x/tiny');
   });
 });

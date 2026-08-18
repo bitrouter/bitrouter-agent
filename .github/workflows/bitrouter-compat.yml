@@ -1,0 +1,48 @@
+name: bitrouter compat
+
+# `package.json` declares the BitRouter release range this wizard's advice is
+# written against. release-plz auto-bumps the schema `$id` on every release, so
+# the published schema is a cheap, reliable tripwire: when the router's version
+# leaves `bitrouter.supportedRange`, the audit's commands may no longer match
+# the CLI a user actually has.
+
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bitrouter-compat
+  cancel-in-progress: false
+
+jobs:
+  compat:
+    name: schema version vs supportedRange
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: node (retried — a raw.githubusercontent blip must not go red)
+        run: |
+          for attempt in 1 2 3; do
+            node scripts/check-bitrouter-compat.mjs && exit 0
+            code=$?
+            # Exit 1 = the router left supportedRange (a real finding). Only
+            # exit 2 (could not fetch the schema) is worth retrying.
+            [ "$code" -eq 2 ] || exit "$code"
+            echo "fetch attempt $attempt failed; retrying in $((attempt * 10))s"
+            sleep $((attempt * 10))
+          done
+          echo "::error::could not fetch the schema after 3 attempts"
+          exit 1
+        timeout-minutes: 5

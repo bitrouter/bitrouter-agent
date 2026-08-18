@@ -21,7 +21,6 @@ function cfg(installDir: string, out: string): RunConfig {
   return {
     installDir,
     outDir: out,
-    target: 'local',
     yes: true,
     offline: true, // exercise the deterministic path (no LLM, no daemon)
     debug: false,
@@ -110,7 +109,7 @@ describe('runOptimize', () => {
 
     const files = await readdir(out);
     expect(files).toContain('bitrouter-optimizer.md');
-    expect(files).toContain('bitrouter.optimized.yaml');
+    expect(files).not.toContain('bitrouter.optimized.yaml');
 
     const analysis = JSON.parse(
       await readFile(path.join(out, '.bitrouter', 'analysis.json'), 'utf8'),
@@ -121,6 +120,8 @@ describe('runOptimize', () => {
     const inRepo = await readdir(installDir);
     expect(inRepo).not.toContain('bitrouter-optimizer.md');
     expect(inRepo).not.toContain('bitrouter.optimized.yaml');
+    // No config of any kind, anywhere.
+    expect(res.artifacts.some((a) => /\.ya?ml$/.test(a))).toBe(false);
   });
 
   it('degrades to an audit-only cold-start when there is no metering DB (never regenerates bitrouter.yaml)', async () => {

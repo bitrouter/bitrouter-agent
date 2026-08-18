@@ -33,7 +33,6 @@ export function buildRunConfig(cwd: string, o: PiRunOverrides = {}): RunConfig {
   return {
     installDir: cwd,
     outDir: o.outDir ? path.resolve(cwd, o.outDir) : cwd,
-    target: 'local',
     yes: true,
     offline: o.offline ?? true,
     debug: false,

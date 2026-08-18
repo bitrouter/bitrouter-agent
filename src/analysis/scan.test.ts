@@ -9,7 +9,7 @@ const fixture = path.resolve(
 );
 
 describe('staticScan', () => {
-  it('finds both models with call-sites and classes', async () => {
+  it('finds both models with their call-sites, and judges nothing else', async () => {
     const r = await staticScan(fixture);
     const ids = r.models.map((m) => m.bareId);
     expect(ids).toEqual(
@@ -18,11 +18,13 @@ describe('staticScan', () => {
 
     const claude = r.models.find((m) => m.bareId === 'claude-opus-4-6');
     expect(claude?.registryId).toBe('anthropic/claude-opus-4.6');
-    expect(claude?.callClass).toBe('complex');
     expect(claude?.callSites[0]).toMatch(/plan\.ts:/);
 
     const gpt = r.models.find((m) => m.bareId === 'gpt-4o-mini');
-    expect(gpt?.callClass).toBe('routine');
     expect(gpt?.callSites[0]).toMatch(/summarize\.ts:/);
+    // `gpt-4o-mini` is absent from BitRouter's curated registry — the scan must
+    // not invent a class or a routine share for it (or for anything else).
+    expect(gpt?.registryId).toBeUndefined();
+    expect(JSON.stringify(r)).not.toMatch(/routineShare|callClass/);
   });
 });

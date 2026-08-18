@@ -55,7 +55,7 @@ describe('bitrouter tools (T-M4)', () => {
     expect(await readdir(dir)).toContain('bitrouter-audit.md');
   });
 
-  it('optimize proposes optimized yaml from a warm DB and never overwrites the user bitrouter.yaml', async () => {
+  it('optimize reports from a warm DB and writes no routing config', async () => {
     await writeFile(
       path.join(dir, 'package.json'),
       JSON.stringify({ dependencies: { '@anthropic-ai/sdk': '^0.30.0' } }),
@@ -92,6 +92,8 @@ describe('bitrouter tools (T-M4)', () => {
     expect(details.mode).toBe('observed-offline');
     expect(details.headline).toBeTruthy();
     const files = await readdir(dir);
-    expect(files).toContain('bitrouter.optimized.yaml');
+    expect(files).not.toContain('bitrouter.optimized.yaml');
+    expect(files).not.toContain('bitrouter.proposed.yaml');
+    expect(files).toContain('bitrouter-optimizer.md');
   });
 });

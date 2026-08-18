@@ -3,6 +3,7 @@ import { hideBin } from 'yargs/helpers';
 import type { Argv } from 'yargs';
 import { toCommandModule, type Command } from './commands/command';
 import { DEFAULT_WINDOW_DAYS, MIN_REQUESTS } from './telemetry/index';
+import { packageVersion } from './package-meta';
 
 /** Global options applied to every command; also read from `BITROUTER_AGENT_*`. */
 export const GLOBAL_OPTIONS = {
@@ -12,12 +13,6 @@ export const GLOBAL_OPTIONS = {
   },
   model: {
     describe: 'BitRouter-routed model id for the agent (e.g. bitrouter/<id>)',
-    type: 'string' as const,
-  },
-  target: {
-    describe: 'BitRouter target',
-    choices: ['local', 'cloud'] as const,
-    default: 'local' as const,
     type: 'string' as const,
   },
   yes: {
@@ -70,7 +65,7 @@ export class Wizard {
       })
       .help()
       .alias('help', 'h')
-      .version()
+      .version(packageVersion(import.meta.url))
       .alias('version', 'v');
   }
 

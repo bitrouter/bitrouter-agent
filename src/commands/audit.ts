@@ -5,5 +5,5 @@ import { runCommand } from './run-command';
 export const auditCommand: Command = {
   name: 'audit',
   description: 'Audit the codebase and estimate savings (no policy file)',
-  handler: (argv) => runCommand(argv, { yaml: false, audit: true }),
+  handler: (argv) => runCommand(argv, { audit: true }),
 };
